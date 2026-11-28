@@ -1,8 +1,6 @@
 /**
- * RJ Anshuman Portfolio - Unified API Client & Synchronized Live Store
- * Seamlessly interfaces with Node.js Express Backend (/api/v1)
- * Includes persistent cross-component synchronization so deletes/creates in /admin
- * immediately reflect across the public website (blogs, audio, gallery, videos, milestones).
+ * RJ Anshuman Portfolio - Unified API Client
+ * Interfaces directly with the Node.js Express + MongoDB Backend (/api/v1).
  */
 
 import { blogPosts as defaultBlogs, BlogPost } from "@/data/blogs";
@@ -11,7 +9,8 @@ import { audioTracks as defaultAudio, AudioTrack } from "@/data/audioTracks";
 import { videoItems as defaultVideos, VideoItem } from "@/data/videos";
 import { achievementsData as defaultAchievements, Achievement } from "@/data/achievements";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
@@ -19,6 +18,22 @@ export interface ApiResponse<T = unknown> {
   data?: T;
   meta?: Record<string, unknown>;
   errors?: string[];
+}
+
+export interface HealthResponse {
+  status: string;
+  service: string;
+  timestamp: string;
+  environment: string;
+  database: {
+    status: string;
+    mode: string;
+    name?: string | null;
+  };
+  media?: {
+    storage: string;
+  };
+  version: string;
 }
 
 export interface AdminUser {
@@ -62,14 +77,16 @@ export interface MediaAsset {
   publicId?: string;
 }
 
-export interface BlogRecord extends Omit<BlogPost, "id" | "category" | "coverImage" | "tags"> {
+export interface BlogRecord extends Omit<BlogPost, "id" | "category" | "coverImage" | "tags" | "date"> {
   id?: string;
   _id?: string;
   category: string;
+  date?: string;
+  publishedDate?: string;
+  createdAt?: string;
   coverImage?: string | MediaAsset;
   imageUrl?: string;
   coverImageUrl?: string;
-  publishedDate?: string;
   tags?: string[];
 }
 
@@ -214,30 +231,10 @@ export const setStoredAdmin = (admin: AdminUser): void => {
   localStorage.setItem("rj_admin_user", JSON.stringify(admin));
 };
 
-// ==========================================
-// PERSISTENT SYNCHRONIZED STORAGE HELPERS
-// ==========================================
-export const getLocalCollection = <T>(key: string, initialData: T[]): T[] => {
-  if (typeof window === "undefined") return initialData;
-  const storageKey = `rj_store_${key}`;
-  const raw = localStorage.getItem(storageKey);
-  if (!raw) {
-    localStorage.setItem(storageKey, JSON.stringify(initialData));
-    return initialData;
-  }
-  try {
-    return JSON.parse(raw) as T[];
-  } catch {
-    return initialData;
-  }
-};
-
-export const setLocalCollection = <T>(key: string, data: T[]): void => {
+function notifyDataUpdated(key: string): void {
   if (typeof window === "undefined") return;
-  const storageKey = `rj_store_${key}`;
-  localStorage.setItem(storageKey, JSON.stringify(data));
-  window.dispatchEvent(new CustomEvent("rj_data_updated", { detail: { key, data } }));
-};
+  window.dispatchEvent(new CustomEvent("rj_data_updated", { detail: { key } }));
+}
 
 function buildQueryString(params?: Record<string, string | undefined>): string {
   if (!params) return "";
@@ -295,9 +292,24 @@ async function fetchClient<T = unknown>(
 }
 
 // ==========================================
-// API CLIENT METHODS WITH DUAL-SYNC
+// API CLIENT METHODS (MONGODB BACKEND)
 // ==========================================
 export const api = {
+  // System Health
+  system: {
+    health: async (): Promise<HealthResponse | null> => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/health`, {
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as HealthResponse;
+      } catch {
+        return null;
+      }
+    },
+  },
+
   // Authentication
   auth: {
     login: async (credentials: { username: string; password: string }) => {
@@ -335,53 +347,25 @@ export const api = {
   bookings: {
     getAll: async (params?: { status?: string; service?: string }): Promise<ApiResponse<BookingItem[]>> => {
       const query = buildQueryString(params);
-      const res = await fetchClient<BookingItem[]>(`/bookings${query ? `?${query}` : ""}`);
-      if (res.success && Array.isArray(res.data)) {
-        setLocalCollection("bookings", res.data);
-        return res;
-      }
-      const local = getLocalCollection<BookingItem>("bookings", []);
-      return { success: true, data: local };
+      return fetchClient<BookingItem[]>(`/bookings${query ? `?${query}` : ""}`);
     },
 
     create: async (payload: BookingCreatePayload): Promise<ApiResponse<BookingItem>> => {
-      fetchClient("/bookings", {
+      return fetchClient<BookingItem>("/bookings", {
         method: "POST",
         body: JSON.stringify(payload),
-      }).catch(() => {});
-
-      const newBooking: BookingItem = {
-        _id: `book-${Date.now()}`,
-        status: "pending",
-        adminNotes: "",
-        createdAt: new Date().toISOString(),
-        ...payload,
-      };
-      const current = getLocalCollection<BookingItem>("bookings", []);
-      setLocalCollection("bookings", [newBooking, ...current]);
-      return { success: true, data: newBooking };
+      });
     },
 
     updateStatus: async (id: string, status: string, adminNotes?: string) => {
-      fetchClient(`/bookings/${id}/status`, {
+      return fetchClient<BookingItem>(`/bookings/${id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status, adminNotes }),
-      }).catch(() => {});
-
-      const current = getLocalCollection<BookingItem>("bookings", []);
-      const updated = current.map((b) =>
-        b._id === id || b.id === id ? { ...b, status, ...(adminNotes ? { adminNotes } : {}) } : b
-      );
-      setLocalCollection("bookings", updated);
-      return { success: true, message: `Status updated to ${status}` };
+      });
     },
 
     delete: async (id: string) => {
-      fetchClient(`/bookings/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<BookingItem>("bookings", []);
-      const updated = current.filter((b) => b._id !== id && b.id !== id);
-      setLocalCollection("bookings", updated);
-      return { success: true, message: "Booking inquiry deleted." };
+      return fetchClient(`/bookings/${id}`, { method: "DELETE" });
     },
   },
 
@@ -390,12 +374,11 @@ export const api = {
     getAllPublic: async (params?: { category?: string; search?: string }): Promise<ApiResponse<BlogRecord[]>> => {
       const query = buildQueryString(params);
       const res = await fetchClient<BlogRecord[]>(`/blogs${query ? `?${query}` : ""}`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setLocalCollection("blogs", res.data);
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
 
-      let list = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
+      let list: BlogRecord[] = [...defaultBlogs];
       if (params?.category && params.category !== "All") {
         list = list.filter((b) => b.category.toLowerCase() === params.category!.toLowerCase());
       }
@@ -414,81 +397,37 @@ export const api = {
     getBySlug: async (slug: string): Promise<ApiResponse<BlogRecord>> => {
       const res = await fetchClient<BlogRecord>(`/blogs/${slug}`);
       if (res.success && res.data) return res;
-      const list = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      const post = list.find((b) => b.slug === slug);
+      const post = defaultBlogs.find((b) => b.slug === slug);
       if (post) return { success: true, data: post };
-      return { success: false, message: "Blog not found." };
+      return { success: false, message: res.message || "Blog not found." };
     },
 
     getAllAdmin: async (): Promise<ApiResponse<BlogRecord[]>> => {
-      const res = await fetchClient<BlogRecord[]>("/blogs/admin/all");
-      if (res.success && Array.isArray(res.data)) {
-        setLocalCollection("blogs", res.data);
-        return res;
-      }
-      return { success: true, data: getLocalCollection<BlogRecord>("blogs", defaultBlogs) };
+      return fetchClient<BlogRecord[]>("/blogs/admin/all");
     },
 
     create: async (postData: BlogPayload): Promise<ApiResponse<BlogRecord>> => {
-      fetchClient("/blogs", {
+      const res = await fetchClient<BlogRecord>("/blogs", {
         method: "POST",
         body: JSON.stringify(postData),
-      }).catch(() => {});
-
-      const newPost: BlogRecord = {
-        id: `blog-${Date.now()}`,
-        slug:
-          postData.slug ||
-          postData.title
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/(^-|-$)/g, ""),
-        title: postData.title,
-        excerpt: postData.excerpt,
-        content: Array.isArray(postData.content) ? postData.content : [postData.content],
-        date: new Date().toISOString().split("T")[0],
-        readTime: postData.readTime || "4 min read",
-        category: postData.category || "Radio Stories",
-        coverImage: postData.coverImageUrl || "/rj.jpg",
-        tags: postData.tags || ["Radio", "Udaipur"],
-        author: postData.author || "RJ Anshuman",
-        featured: Boolean(postData.featured),
-      };
-
-      const current = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      setLocalCollection("blogs", [newPost, ...current]);
-      return { success: true, data: newPost };
+      });
+      if (res.success) notifyDataUpdated("blogs");
+      return res;
     },
 
-    update: async (id: string, postData: Partial<BlogPayload>) => {
-      fetchClient(`/blogs/${id}`, {
+    update: async (id: string, postData: Partial<BlogPayload>): Promise<ApiResponse<BlogRecord>> => {
+      const res = await fetchClient<BlogRecord>(`/blogs/${id}`, {
         method: "PUT",
         body: JSON.stringify(postData),
-      }).catch(() => {});
-
-      const current = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      const updated = current.map((p) => {
-        if (p.id !== id && p._id !== id) return p;
-        return {
-          ...p,
-          ...postData,
-          content: postData.content
-            ? Array.isArray(postData.content)
-              ? postData.content
-              : [postData.content]
-            : p.content,
-        };
       });
-      setLocalCollection("blogs", updated);
-      return { success: true, message: "Blog post updated." };
+      if (res.success) notifyDataUpdated("blogs");
+      return res;
     },
 
     delete: async (id: string | number) => {
-      fetchClient(`/blogs/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      const updated = current.filter((p) => String(p.id) !== String(id) && String(p._id) !== String(id));
-      setLocalCollection("blogs", updated);
-      return { success: true, message: "Blog post deleted permanently." };
+      const res = await fetchClient(`/blogs/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("blogs");
+      return res;
     },
   },
 
@@ -497,12 +436,11 @@ export const api = {
     getAll: async (category?: string): Promise<ApiResponse<AudioRecord[]>> => {
       const query = category && category !== "All" ? `?category=${encodeURIComponent(category)}` : "";
       const res = await fetchClient<AudioRecord[]>(`/audio${query}`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setLocalCollection("audio", res.data);
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
 
-      let list = getLocalCollection<AudioRecord>("audio", defaultAudio);
+      let list: AudioRecord[] = [...defaultAudio];
       if (category && category !== "All") {
         list = list.filter((a) => a.category.toLowerCase() === category.toLowerCase());
       }
@@ -510,49 +448,27 @@ export const api = {
     },
 
     create: async (trackData: AudioPayload): Promise<ApiResponse<AudioRecord>> => {
-      fetchClient("/audio", {
+      const res = await fetchClient<AudioRecord>("/audio", {
         method: "POST",
         body: JSON.stringify(trackData),
-      }).catch(() => {});
-
-      const newTrack: AudioRecord = {
-        id: `track-${Date.now()}`,
-        title: trackData.title,
-        category: trackData.category,
-        duration: trackData.duration || "2:15",
-        durationSeconds: trackData.durationSeconds || 135,
-        description: trackData.description,
-        src: trackData.src || trackData.audioUrl || "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-        station: trackData.station || "92.7 BIG FM",
-        badge: trackData.badge || "Live Radio",
-        isSample: true,
-      };
-
-      const current = getLocalCollection<AudioRecord>("audio", defaultAudio);
-      setLocalCollection("audio", [...current, newTrack]);
-      return { success: true, data: newTrack };
+      });
+      if (res.success) notifyDataUpdated("audio");
+      return res;
     },
 
-    update: async (id: string, trackData: Partial<AudioPayload>) => {
-      fetchClient(`/audio/${id}`, {
+    update: async (id: string, trackData: Partial<AudioPayload>): Promise<ApiResponse<AudioRecord>> => {
+      const res = await fetchClient<AudioRecord>(`/audio/${id}`, {
         method: "PUT",
         body: JSON.stringify(trackData),
-      }).catch(() => {});
-
-      const current = getLocalCollection<AudioRecord>("audio", defaultAudio);
-      const updated = current.map((t) =>
-        t.id === id || t._id === id ? { ...t, ...trackData } : t
-      );
-      setLocalCollection("audio", updated);
-      return { success: true, message: "Audio track updated." };
+      });
+      if (res.success) notifyDataUpdated("audio");
+      return res;
     },
 
     delete: async (id: string | number) => {
-      fetchClient(`/audio/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<AudioRecord>("audio", defaultAudio);
-      const updated = current.filter((t) => String(t.id) !== String(id) && String(t._id) !== String(id));
-      setLocalCollection("audio", updated);
-      return { success: true, message: "Audio track removed." };
+      const res = await fetchClient(`/audio/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("audio");
+      return res;
     },
   },
 
@@ -561,12 +477,11 @@ export const api = {
     getAll: async (category?: string): Promise<ApiResponse<GalleryRecord[]>> => {
       const query = category && category !== "All" ? `?category=${encodeURIComponent(category)}` : "";
       const res = await fetchClient<GalleryRecord[]>(`/gallery${query}`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setLocalCollection("gallery", res.data);
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
 
-      let list = getLocalCollection<GalleryRecord>("gallery", defaultGallery);
+      let list: GalleryRecord[] = [...defaultGallery];
       if (category && category !== "All") {
         list = list.filter((g) => g.category.toLowerCase() === category.toLowerCase());
       }
@@ -574,33 +489,18 @@ export const api = {
     },
 
     create: async (itemData: GalleryPayload): Promise<ApiResponse<GalleryRecord>> => {
-      fetchClient("/gallery", {
+      const res = await fetchClient<GalleryRecord>("/gallery", {
         method: "POST",
         body: JSON.stringify(itemData),
-      }).catch(() => {});
-
-      const newItem: GalleryRecord = {
-        id: Date.now(),
-        title: itemData.title,
-        category: itemData.category,
-        image: itemData.image || itemData.imageUrl || "/images/gallery/radio/rj-studio.jpg",
-        description: itemData.description,
-        location: itemData.location || "Udaipur, Rajasthan",
-        date: itemData.date || new Date().toISOString().split("T")[0],
-        featured: Boolean(itemData.featured),
-      };
-
-      const current = getLocalCollection<GalleryRecord>("gallery", defaultGallery);
-      setLocalCollection("gallery", [newItem, ...current]);
-      return { success: true, data: newItem };
+      });
+      if (res.success) notifyDataUpdated("gallery");
+      return res;
     },
 
     delete: async (id: string | number) => {
-      fetchClient(`/gallery/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<GalleryRecord>("gallery", defaultGallery);
-      const updated = current.filter((g) => String(g.id) !== String(id) && String(g._id) !== String(id));
-      setLocalCollection("gallery", updated);
-      return { success: true, message: "Gallery image deleted." };
+      const res = await fetchClient(`/gallery/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("gallery");
+      return res;
     },
   },
 
@@ -609,12 +509,11 @@ export const api = {
     getAll: async (category?: string): Promise<ApiResponse<VideoRecord[]>> => {
       const query = category && category !== "ALL" ? `?category=${encodeURIComponent(category)}` : "";
       const res = await fetchClient<VideoRecord[]>(`/videos${query}`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setLocalCollection("videos", res.data);
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
 
-      let list = getLocalCollection<VideoRecord>("videos", defaultVideos);
+      let list: VideoRecord[] = [...defaultVideos];
       if (category && category !== "ALL") {
         list = list.filter((v) => v.category.toLowerCase() === category.toLowerCase());
       }
@@ -622,36 +521,18 @@ export const api = {
     },
 
     create: async (videoData: VideoPayload): Promise<ApiResponse<VideoRecord>> => {
-      fetchClient("/videos", {
+      const res = await fetchClient<VideoRecord>("/videos", {
         method: "POST",
         body: JSON.stringify(videoData),
-      }).catch(() => {});
-
-      const newVideo: VideoRecord = {
-        id: `vid-${Date.now()}`,
-        title: videoData.title,
-        category: videoData.category,
-        duration: videoData.duration || "2:00",
-        thumbnail: videoData.thumbnail || videoData.thumbnailUrl || "/cultural.jpg",
-        description: videoData.description || "",
-        videoUrl: videoData.videoUrl,
-        views: videoData.views || "1.0K",
-        date: videoData.date || "2026",
-        location: videoData.location || "Udaipur",
-        badge: videoData.badge || "Featured",
-      };
-
-      const current = getLocalCollection<VideoRecord>("videos", defaultVideos);
-      setLocalCollection("videos", [newVideo, ...current]);
-      return { success: true, data: newVideo };
+      });
+      if (res.success) notifyDataUpdated("videos");
+      return res;
     },
 
     delete: async (id: string | number) => {
-      fetchClient(`/videos/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<VideoRecord>("videos", defaultVideos);
-      const updated = current.filter((v) => String(v.id) !== String(id) && String(v._id) !== String(id));
-      setLocalCollection("videos", updated);
-      return { success: true, message: "Video deleted." };
+      const res = await fetchClient(`/videos/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("videos");
+      return res;
     },
   },
 
@@ -659,40 +540,25 @@ export const api = {
   achievements: {
     getAll: async (): Promise<ApiResponse<AchievementRecord[]>> => {
       const res = await fetchClient<AchievementRecord[]>("/achievements");
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setLocalCollection("achievements", res.data);
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
-      return { success: true, data: getLocalCollection<AchievementRecord>("achievements", defaultAchievements) };
+      return { success: true, data: [...defaultAchievements] };
     },
 
     create: async (achData: AchievementPayload): Promise<ApiResponse<AchievementRecord>> => {
-      fetchClient("/achievements", {
+      const res = await fetchClient<AchievementRecord>("/achievements", {
         method: "POST",
         body: JSON.stringify(achData),
-      }).catch(() => {});
-
-      const newAch: AchievementRecord = {
-        id: `ach-${Date.now()}`,
-        year: achData.year || "2026",
-        title: achData.title,
-        organization: achData.organization,
-        category: achData.category,
-        description: achData.description,
-        badge: achData.badge || "Excellence",
-      };
-
-      const current = getLocalCollection<AchievementRecord>("achievements", defaultAchievements);
-      setLocalCollection("achievements", [newAch, ...current]);
-      return { success: true, data: newAch };
+      });
+      if (res.success) notifyDataUpdated("achievements");
+      return res;
     },
 
     delete: async (id: string | number) => {
-      fetchClient(`/achievements/${id}`, { method: "DELETE" }).catch(() => {});
-      const current = getLocalCollection<AchievementRecord>("achievements", defaultAchievements);
-      const updated = current.filter((a) => String(a.id) !== String(id) && String(a._id) !== String(id));
-      setLocalCollection("achievements", updated);
-      return { success: true, message: "Milestone deleted." };
+      const res = await fetchClient(`/achievements/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("achievements");
+      return res;
     },
   },
 };

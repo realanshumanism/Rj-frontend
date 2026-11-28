@@ -26,6 +26,8 @@ export default function BookingForm() {
   });
 
   const [errors, setErrors] = useState<Partial<FormData>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [referenceId, setReferenceId] = useState<string>("CONFIRMED");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -74,18 +76,24 @@ export default function BookingForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     if (!validate()) return;
 
     setIsSubmitting(true);
 
     try {
-      // Connect to Express backend API with graceful offline fallback
-      await api.bookings.create(formData);
-    } catch (err) {
-      console.log("Booking submission fallback notice:", err);
+      const res = await api.bookings.create(formData);
+      if (res.success && res.data) {
+        const refSuffix = res.data._id ? res.data._id.slice(-6).toUpperCase() : "CONFIRMED";
+        setReferenceId(`RJ-${refSuffix}`);
+        setIsSuccess(true);
+      } else {
+        setSubmitError(res.message || "Unable to submit booking inquiry. Please try again.");
+      }
+    } catch {
+      setSubmitError("Unable to reach booking server. Please verify connection and try again.");
     } finally {
       setIsSubmitting(false);
-      setIsSuccess(true);
     }
   };
 
@@ -111,29 +119,29 @@ export default function BookingForm() {
 
         <div className="space-y-2">
           <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight">
-            Booking Inquiry Logged!
+            Booking Inquiry Submitted!
           </h3>
           <p className="text-sm text-[#D1D1D1] max-w-md mx-auto leading-relaxed">
-            Thank you, <strong className="text-white">{formData.fullName}</strong>. Your request for <strong className="text-[#FF5A1F]">{formData.service}</strong> has been logged in the frontend preview state.
+            Thank you, <strong className="text-white">{formData.fullName}</strong>. Your request for <strong className="text-[#FF5A1F]">{formData.service}</strong> has been saved for RJ Anshuman&apos;s team.
           </p>
         </div>
 
-        {/* Demo Summary Card */}
+        {/* Summary Card */}
         <div className="bg-[#171717] rounded-2xl p-5 text-left text-xs font-mono space-y-2 border border-[#333333] max-w-sm mx-auto shadow-md">
           <div className="text-[#B5B5B5] uppercase tracking-wider text-[10px] font-bold border-b border-[#333333] pb-1.5 flex justify-between">
             <span>Inquiry Summary</span>
-            <span className="text-[#FF5A1F] font-bold">CLIENT PREVIEW</span>
+            <span className="text-[#FF5A1F] font-bold">RECORDED</span>
           </div>
           <div><span className="text-[#888888]">Service:</span> {formData.service}</div>
           <div><span className="text-[#888888]">Date:</span> {formData.date}</div>
           <div><span className="text-[#888888]">Location:</span> {formData.location}</div>
           <div><span className="text-[#888888]">Contact:</span> {formData.phone}</div>
-          <div><span className="text-[#888888]">Reference:</span> RJ-849201</div>
+          <div><span className="text-[#888888]">Reference:</span> {referenceId}</div>
         </div>
 
         <div className="p-3 bg-[#FF5A1F]/10 rounded-xl border border-[#FF5A1F]/30 text-xs text-[#FF9F1C] flex items-center justify-center gap-1.5 max-w-sm mx-auto font-medium">
           <Info className="w-4 h-4 shrink-0 text-[#FF5A1F]" />
-          <span>Frontend validation verified. Backend API dispatch connects in Phase 2.</span>
+          <span>Your inquiry has been saved to the studio database.</span>
         </div>
 
         <button
@@ -295,6 +303,13 @@ export default function BookingForm() {
       </div>
 
       {/* Submit Button */}
+      {submitError && (
+        <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-900/60 text-red-300 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
       <div className="pt-2">
         <button
           type="submit"

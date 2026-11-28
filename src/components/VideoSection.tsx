@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { Play, Clock, ArrowUpRight } from "lucide-react";
 import { videoItems as defaultVideos } from "@/data/videos";
-import { api, getLocalCollection, VideoRecord } from "@/lib/api";
+import { api, VideoRecord } from "@/lib/api";
 import VideoModal from "@/components/VideoModal";
 import SectionHeading from "@/components/SectionHeading";
 
@@ -30,15 +30,8 @@ export default function VideoSection() {
     let isMounted = true;
 
     const syncVideos = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<VideoRecord>("videos", defaultVideos);
-      if (local) {
-        setVideos(local);
-      }
-
       const res = await api.videos.getAll();
-      if (isMounted && res.data) {
+      if (isMounted && res.success && res.data) {
         setVideos(res.data);
       }
     };

@@ -15,7 +15,7 @@ import {
   Info
 } from "lucide-react";
 import { audioTracks as defaultAudio } from "@/data/audioTracks";
-import { api, AudioRecord, getLocalCollection } from "@/lib/api";
+import { api, AudioRecord } from "@/lib/api";
 
 function resolveAudioSrc(track: AudioRecord): string {
   return track.src || track.audioFile?.url || track.audioUrl || "";
@@ -43,15 +43,8 @@ export default function AudioPlayer() {
     let isMounted = true;
 
     const syncAudio = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<AudioRecord>("audio", defaultAudio);
-      if (local) {
-        setTracks(local);
-      }
-
       const res = await api.audio.getAll();
-      if (isMounted && res.data && res.data.length > 0) {
+      if (isMounted && res.success && res.data && res.data.length > 0) {
         setTracks(res.data);
       }
     };

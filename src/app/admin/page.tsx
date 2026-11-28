@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Music,
@@ -49,49 +49,6 @@ import { galleryItems as initialGallery } from "@/data/gallery";
 import { videoItems as initialVideos } from "@/data/videos";
 import { achievementsData as initialAchievements } from "@/data/achievements";
 
-// Initial bookings for local preview when backend server is offline
-const initialBookingsSeed = [
-  {
-    _id: "book-1",
-    fullName: "Vikramaditya Rathore",
-    email: "vikram.rathore@udaipurheritage.org",
-    phone: "+91 98290 11223",
-    service: "Event Anchoring (Public/Stage)",
-    date: "2026-11-15",
-    location: "Fateh Sagar Promenade, Udaipur",
-    message: "Requesting RJ Anshuman as head anchor for the Lake City Winter Festival inaugural ceremony and concert evening.",
-    status: "confirmed",
-    adminNotes: "Confirmed timing: 6:00 PM to 10:30 PM. Stage soundcheck at 4:30 PM.",
-    createdAt: "2026-09-01T10:30:00.000Z",
-  },
-  {
-    _id: "book-2",
-    fullName: "Priya Sharma",
-    email: "priya.weddings@gmail.com",
-    phone: "+91 94141 55667",
-    service: "Event Anchoring (Public/Stage)",
-    date: "2026-12-04",
-    location: "The Oberoi Udaivilas, Udaipur",
-    message: "Seeking host for a royal destination wedding sangeet ceremony. Need high energy crowd engagement and couple game hosting.",
-    status: "pending",
-    adminNotes: "Client requested quotation and anchor portfolio video clips.",
-    createdAt: "2026-09-12T14:15:00.000Z",
-  },
-  {
-    _id: "book-3",
-    fullName: "Rohit Mehta",
-    email: "rohit@mehtajewellers.com",
-    phone: "+91 98280 99887",
-    service: "Brand Collaboration & Ads",
-    date: "2026-10-25",
-    location: "Bapu Bazaar, Udaipur",
-    message: "Festive season radio commercial campaign and in-store Diwali jewelry launch activation.",
-    status: "contacted",
-    adminNotes: "Discussed 2-week radio ad schedule + Instagram reel visit.",
-    createdAt: "2026-09-18T09:00:00.000Z",
-  },
-];
-
 type AdminTab =
   | "overview"
   | "bookings"
@@ -118,7 +75,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
 
   // Resource State
-  const [bookings, setBookings] = useState<BookingItem[]>(initialBookingsSeed);
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [blogList, setBlogList] = useState<BlogRecord[]>(initialBlogs);
   const [audioList, setAudioList] = useState<AudioRecord[]>(initialAudio);
   const [galleryList, setGalleryList] = useState<GalleryRecord[]>(initialGallery);
@@ -126,7 +83,7 @@ export default function AdminPage() {
   const [achievements, setAchievements] = useState<AchievementRecord[]>(initialAchievements);
 
   // Server Connection Status
-  const [backendMode, setBackendMode] = useState<string>("Checking backend...");
+  const [backendMode, setBackendMode] = useState<string>("Checking MongoDB connection...");
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
 
   // Notification Toast
@@ -151,62 +108,79 @@ export default function AdminPage() {
     setTimeout(() => setNotification(null), 3500);
   };
 
-  // 1. Initial Authentication & Backend Check
+  const loadAdminCollections = useCallback(async () => {
+    const [statsRes, bRes, blRes, aRes, gRes, vRes, acRes] = await Promise.all([
+      api.dashboard.getStats(),
+      api.bookings.getAll(),
+      api.blogs.getAllAdmin(),
+      api.audio.getAll(),
+      api.gallery.getAll(),
+      api.videos.getAll(),
+      api.achievements.getAll(),
+    ]);
+
+    if (statsRes.success && statsRes.data) {
+      setIsBackendOnline(true);
+      setBackendMode(statsRes.data.databaseMode || "MongoDB Connected");
+    }
+    if (bRes?.success && bRes.data) setBookings(bRes.data);
+    if (blRes?.success && blRes.data) setBlogList(blRes.data);
+    if (aRes?.success && aRes.data) setAudioList(aRes.data);
+    if (gRes?.success && gRes.data) setGalleryList(gRes.data);
+    if (vRes?.success && vRes.data) setVideoList(vRes.data);
+    if (acRes?.success && acRes.data) setAchievements(acRes.data);
+  }, []);
+
+  // 1. Initial Authentication & MongoDB Backend Check
   useEffect(() => {
     const checkAuthAndBackend = async () => {
       setAuthLoading(true);
 
-      // Check stored token
-      const token = getStoredToken();
-      const admin = getStoredAdmin();
-
-      if (token && admin) {
-        setIsAuthenticated(true);
-        setCurrentUser(admin);
-      }
-
-      // Check backend health & load all live collections
       try {
-        const statsRes = await api.dashboard.getStats();
-        if (statsRes.success && statsRes.data) {
+        const health = await api.system.health();
+        if (health?.database?.status === "connected") {
           setIsBackendOnline(true);
-          setBackendMode(statsRes.data.databaseMode || "Mock Development Store (In-Memory)");
+          setBackendMode(
+            `MongoDB (${health.database.name || "Connected"})`
+          );
         } else {
           setIsBackendOnline(false);
-          setBackendMode("Backend Offline - Live Synced Mode Active");
+          setBackendMode("MongoDB / Backend Disconnected");
         }
 
-        // Load all live synced collections
-        const [bRes, blRes, aRes, gRes, vRes, acRes] = await Promise.all([
-          api.bookings.getAll(),
-          api.blogs.getAllAdmin(),
-          api.audio.getAll(),
-          api.gallery.getAll(),
-          api.videos.getAll(),
-          api.achievements.getAll(),
-        ]);
-        if (bRes?.data) setBookings(bRes.data);
-        if (blRes?.data) setBlogList(blRes.data);
-        if (aRes?.data) setAudioList(aRes.data);
-        if (gRes?.data) setGalleryList(gRes.data);
-        if (vRes?.data) setVideoList(vRes.data);
-        if (acRes?.data) setAchievements(acRes.data);
+        const token = getStoredToken();
+        const admin = getStoredAdmin();
+
+        if (token && admin) {
+          const meRes = await api.auth.getMe();
+          if (meRes.success && meRes.data?.admin) {
+            setIsAuthenticated(true);
+            setCurrentUser(meRes.data.admin);
+            await loadAdminCollections();
+          } else {
+            removeStoredToken();
+            setIsAuthenticated(false);
+            setCurrentUser(null);
+          }
+        }
       } catch {
         setIsBackendOnline(false);
-        setBackendMode("Backend Offline - Live Synced Mode Active");
+        setBackendMode("Backend Offline");
       } finally {
         setAuthLoading(false);
       }
     };
 
-    checkAuthAndBackend();
+    void checkAuthAndBackend();
 
     const handleExternalUpdate = () => {
-      checkAuthAndBackend();
+      if (getStoredToken()) {
+        void loadAdminCollections();
+      }
     };
     window.addEventListener("rj_data_updated", handleExternalUpdate);
     return () => window.removeEventListener("rj_data_updated", handleExternalUpdate);
-  }, []);
+  }, [loadAdminCollections]);
 
   // Handle Login Submit
   const handleLogin = async (e: React.FormEvent) => {
@@ -224,6 +198,7 @@ export default function AdminPage() {
         setIsAuthenticated(true);
         setCurrentUser(res.data.admin);
         setLoginPassword("");
+        await loadAdminCollections();
         showNotice(`Welcome, ${res.data.admin.name || res.data.admin.username}!`);
       } else {
         setLoginError(res.message || "Invalid credentials. Please verify username and password.");
@@ -252,7 +227,11 @@ export default function AdminPage() {
   // Handle Booking Status Change
   const handleUpdateBookingStatus = async (id: string, newStatus: string) => {
     try {
-      await api.bookings.updateStatus(id, newStatus);
+      const res = await api.bookings.updateStatus(id, newStatus);
+      if (!res.success) {
+        showNotice(res.message || "Failed to update status in MongoDB.", "error");
+        return;
+      }
       setBookings((prev) =>
         prev.map((b) => (b._id === id || b.id === id ? { ...b, status: newStatus } : b))
       );
@@ -269,7 +248,11 @@ export default function AdminPage() {
   const handleDeleteBooking = async (id: string) => {
     if (!confirm("Are you sure you want to permanently delete this booking inquiry?")) return;
     try {
-      await api.bookings.delete(id);
+      const res = await api.bookings.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete booking.", "error");
+        return;
+      }
       setBookings((prev) => prev.filter((b) => b._id !== id && b.id !== id));
       if (selectedBooking && (selectedBooking._id === id || selectedBooking.id === id)) {
         setSelectedBooking(null);
@@ -282,11 +265,15 @@ export default function AdminPage() {
 
   // Handle Delete Blog
   const handleDeleteBlog = async (id: string | number, title: string) => {
-    if (!confirm(`Permanently delete blog "${title}"? This will remove it from the website.`)) return;
+    if (!confirm(`Permanently delete blog "${title}"? This will remove it from MongoDB.`)) return;
     try {
-      await api.blogs.delete(id);
+      const res = await api.blogs.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete blog.", "error");
+        return;
+      }
       setBlogList((prev) => prev.filter((p) => String(p.id) !== String(id) && String(p._id) !== String(id)));
-      showNotice(`Deleted post "${title}" from website.`);
+      showNotice(`Deleted post "${title}" from database.`);
     } catch {
       showNotice("Failed to delete blog.", "error");
     }
@@ -294,11 +281,15 @@ export default function AdminPage() {
 
   // Handle Delete Audio
   const handleDeleteAudio = async (id: string | number, title: string) => {
-    if (!confirm(`Permanently remove track "${title}" from website audio player?`)) return;
+    if (!confirm(`Permanently remove track "${title}" from MongoDB?`)) return;
     try {
-      await api.audio.delete(id);
+      const res = await api.audio.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete audio track.", "error");
+        return;
+      }
       setAudioList((prev) => prev.filter((t) => String(t.id) !== String(id) && String(t._id) !== String(id)));
-      showNotice(`Removed track "${title}" from website.`);
+      showNotice(`Removed track "${title}" from database.`);
     } catch {
       showNotice("Failed to delete audio track.", "error");
     }
@@ -306,11 +297,15 @@ export default function AdminPage() {
 
   // Handle Delete Gallery
   const handleDeleteGallery = async (id: string | number, title: string) => {
-    if (!confirm(`Permanently delete photo "${title}" from the website gallery?`)) return;
+    if (!confirm(`Permanently delete photo "${title}" from MongoDB?`)) return;
     try {
-      await api.gallery.delete(id);
+      const res = await api.gallery.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete gallery photo.", "error");
+        return;
+      }
       setGalleryList((prev) => prev.filter((g) => String(g.id) !== String(id) && String(g._id) !== String(id)));
-      showNotice(`Removed photo "${title}" from website.`);
+      showNotice(`Removed photo "${title}" from database.`);
     } catch {
       showNotice("Failed to delete gallery photo.", "error");
     }
@@ -318,11 +313,15 @@ export default function AdminPage() {
 
   // Handle Delete Video
   const handleDeleteVideo = async (id: string | number, title: string) => {
-    if (!confirm(`Permanently remove video "${title}" from the website?`)) return;
+    if (!confirm(`Permanently remove video "${title}" from MongoDB?`)) return;
     try {
-      await api.videos.delete(id);
+      const res = await api.videos.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete video.", "error");
+        return;
+      }
       setVideoList((prev) => prev.filter((v) => String(v.id) !== String(id) && String(v._id) !== String(id)));
-      showNotice(`Removed video "${title}" from website.`);
+      showNotice(`Removed video "${title}" from database.`);
     } catch {
       showNotice("Failed to delete video.", "error");
     }
@@ -330,11 +329,15 @@ export default function AdminPage() {
 
   // Handle Delete Achievement
   const handleDeleteAchievement = async (id: string | number, title: string) => {
-    if (!confirm(`Permanently remove milestone "${title}"?`)) return;
+    if (!confirm(`Permanently remove milestone "${title}" from MongoDB?`)) return;
     try {
-      await api.achievements.delete(id);
+      const res = await api.achievements.delete(id);
+      if (!res.success) {
+        showNotice(res.message || "Failed to delete milestone.", "error");
+        return;
+      }
       setAchievements((prev) => prev.filter((a) => String(a.id) !== String(id) && String(a._id) !== String(id)));
-      showNotice(`Removed milestone "${title}" from website.`);
+      showNotice(`Removed milestone "${title}" from database.`);
     } catch {
       showNotice("Failed to delete milestone.", "error");
     }
@@ -519,7 +522,7 @@ export default function AdminPage() {
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-[#FF9F1C]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] animate-pulse" />
-                  {isBackendOnline ? "Express API Active" : "In-Memory Hybrid Mode"}
+                  {isBackendOnline ? "MongoDB Connected" : "Backend Offline"}
                 </span>
               </div>
               <p className="text-xs text-[#D1D1D1]">Enterprise Content &amp; Inquiries Management</p>
@@ -563,7 +566,7 @@ export default function AdminPage() {
             </span>
           </div>
           <span className="text-[11px] text-[#888888]">
-            Phase 1 &amp; 2 Architecture: Full Node.js Express CRUD APIs Active
+            MongoDB + Express REST API Active
           </span>
         </div>
       </div>
@@ -1291,11 +1294,15 @@ export default function AdminPage() {
 
                 if (editingBlog) {
                   const updatedPayload = { title, category, excerpt, readTime, content: contentText.split("\n\n") };
-                  await api.blogs.update(editingBlog.id || editingBlog._id || "", updatedPayload);
+                  const res = await api.blogs.update(editingBlog.id || editingBlog._id || "", updatedPayload);
+                  if (!res.success) {
+                    showNotice(res.message || "Failed to update blog post.", "error");
+                    return;
+                  }
                   setBlogList((prev) =>
                     prev.map((p) =>
                       p.id === editingBlog.id || p._id === editingBlog._id
-                        ? { ...p, ...updatedPayload }
+                        ? (res.data ?? { ...p, ...updatedPayload })
                         : p
                     )
                   );
@@ -1319,7 +1326,12 @@ export default function AdminPage() {
                     content: contentText.split("\n\n"),
                   };
                   const res = await api.blogs.create(newPost);
-                  setBlogList((prev) => [res.data ?? newPost, ...prev]);
+                  if (!res.success || !res.data) {
+                    showNotice(res.message || "Failed to publish article.", "error");
+                    return;
+                  }
+                  const createdPost = res.data;
+                  setBlogList((prev) => [createdPost, ...prev]);
                   showNotice(`Published article "${title}"`);
                 }
                 setShowBlogModal(false);
@@ -1436,11 +1448,15 @@ export default function AdminPage() {
 
                 if (editingAudio) {
                   const updatedPayload = { title, category, duration, description };
-                  await api.audio.update(editingAudio.id || editingAudio._id || "", updatedPayload);
+                  const res = await api.audio.update(editingAudio.id || editingAudio._id || "", updatedPayload);
+                  if (!res.success) {
+                    showNotice(res.message || "Failed to update audio track.", "error");
+                    return;
+                  }
                   setAudioList((prev) =>
                     prev.map((t) =>
                       t.id === editingAudio.id || t._id === editingAudio._id
-                        ? { ...t, ...updatedPayload }
+                        ? (res.data ?? { ...t, ...updatedPayload })
                         : t
                     )
                   );
@@ -1455,7 +1471,12 @@ export default function AdminPage() {
                     badge: "Radio Highlight",
                   };
                   const res = await api.audio.create(newTrack);
-                  setAudioList((prev) => [...prev, res.data || newTrack]);
+                  if (!res.success || !res.data) {
+                    showNotice(res.message || "Failed to add audio track.", "error");
+                    return;
+                  }
+                  const createdTrack = res.data;
+                  setAudioList((prev) => [...prev, createdTrack]);
                   showNotice(`Added audio track "${title}"`);
                 }
                 setShowAudioModal(false);
@@ -1566,7 +1587,12 @@ export default function AdminPage() {
                   featured: true,
                 };
                 const res = await api.gallery.create(newItem);
-                setGalleryList((prev) => [res.data || newItem, ...prev]);
+                if (!res.success || !res.data) {
+                  showNotice(res.message || "Failed to add gallery photo.", "error");
+                  return;
+                }
+                const createdItem = res.data;
+                setGalleryList((prev) => [createdItem, ...prev]);
                 showNotice(`Added photo "${title}" to gallery.`);
                 setShowGalleryModal(false);
               }}
@@ -1681,7 +1707,12 @@ export default function AdminPage() {
                   badge: "New Video",
                 };
                 const res = await api.videos.create(newVid);
-                setVideoList((prev) => [res.data || newVid, ...prev]);
+                if (!res.success || !res.data) {
+                  showNotice(res.message || "Failed to add video reel.", "error");
+                  return;
+                }
+                const createdVid = res.data;
+                setVideoList((prev) => [createdVid, ...prev]);
                 showNotice(`Added video reel "${title}"`);
                 setShowVideoModal(false);
               }}
@@ -1734,9 +1765,10 @@ export default function AdminPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-bold uppercase text-[#888888]">Description</label>
+                <label className="block font-bold uppercase text-[#888888]">Description *</label>
                 <textarea
                   name="description"
+                  required
                   rows={2}
                   placeholder="Video overview..."
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white focus:outline-none focus:border-[#FF5A1F]"
@@ -1799,7 +1831,12 @@ export default function AdminPage() {
                   description,
                 };
                 const res = await api.achievements.create(newAch);
-                setAchievements((prev) => [res.data || newAch, ...prev]);
+                if (!res.success || !res.data) {
+                  showNotice(res.message || "Failed to add milestone.", "error");
+                  return;
+                }
+                const createdAch = res.data;
+                setAchievements((prev) => [createdAch, ...prev]);
                 showNotice(`Added milestone "${title}"`);
                 setShowAchievementModal(false);
               }}
@@ -1860,9 +1897,10 @@ export default function AdminPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-bold uppercase text-[#888888]">Description</label>
+                <label className="block font-bold uppercase text-[#888888]">Description *</label>
                 <textarea
                   name="description"
+                  required
                   rows={2}
                   placeholder="Details about this honor or milestone..."
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white focus:outline-none focus:border-[#FF5A1F]"

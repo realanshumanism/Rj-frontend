@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { galleryItems as defaultGallery } from "@/data/gallery";
-import { api, GalleryRecord, getLocalCollection } from "@/lib/api";
+import { api, GalleryRecord } from "@/lib/api";
 
 function resolveGalleryImage(item: GalleryRecord): string {
   if (typeof item.image === "string" && item.image.trim()) {
@@ -39,15 +39,8 @@ export default function GalleryPage() {
     let isMounted = true;
 
     const syncGallery = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<GalleryRecord>("gallery", defaultGallery);
-      if (local) {
-        setGallery(local);
-      }
-
       const res = await api.gallery.getAll();
-      if (isMounted && res.data) {
+      if (isMounted && res.success && res.data) {
         setGallery(res.data);
       }
     };

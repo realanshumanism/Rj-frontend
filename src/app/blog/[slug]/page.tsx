@@ -10,12 +10,68 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { blogPosts } from "@/data/blogs";
+import { blogPosts as defaultBlogs } from "@/data/blogs";
+import { API_BASE_URL, BlogRecord } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
-  return blogPosts.map((post) => ({
+  return defaultBlogs.map((post) => ({
     slug: post.slug,
   }));
+}
+
+function resolveCover(post: BlogRecord): string {
+  if (typeof post.coverImage === "string" && post.coverImage.trim()) {
+    return post.coverImage;
+  }
+  if (post.coverImage && typeof post.coverImage === "object" && post.coverImage.url?.trim()) {
+    return post.coverImage.url;
+  }
+  if (typeof post.imageUrl === "string" && post.imageUrl.trim()) {
+    return post.imageUrl;
+  }
+  return "/cultural.jpg";
+}
+
+function formatDate(post: BlogRecord): string {
+  const raw = post.publishedDate || post.date || post.createdAt;
+  if (!raw) return "Recent";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  return parsed.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+async function fetchBlogFromBackend(slug: string): Promise<{ post: BlogRecord | null; related: BlogRecord[] }> {
+  try {
+    const [postRes, listRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/blogs/${encodeURIComponent(slug)}`, { cache: "no-store" }),
+      fetch(`${API_BASE_URL}/blogs`, { cache: "no-store" }),
+    ]);
+
+    const postJson = postRes.ok ? ((await postRes.json()) as { success?: boolean; data?: BlogRecord }) : null;
+    const listJson = listRes.ok ? ((await listRes.json()) as { success?: boolean; data?: BlogRecord[] }) : null;
+
+    if (postJson?.success && postJson.data) {
+      const allPosts = listJson?.success && Array.isArray(listJson.data) ? listJson.data : defaultBlogs;
+      const related = allPosts
+        .filter((p) => p.slug !== postJson.data!.slug)
+        .slice(0, 3);
+      return { post: postJson.data, related };
+    }
+  } catch {
+    // Fallback to bundled data if backend is unreachable during static build
+  }
+
+  const fallbackPost = defaultBlogs.find((p) => p.slug === slug) || null;
+  const fallbackRelated = fallbackPost
+    ? defaultBlogs.filter((p) => p.id !== fallbackPost.id).slice(0, 3)
+    : [];
+  return { post: fallbackPost, related: fallbackRelated };
 }
 
 interface BlogPostPageProps {
@@ -24,15 +80,11 @@ interface BlogPostPageProps {
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug } = await params;
-  const post = blogPosts.find((p) => p.slug === slug);
+  const { post, related: relatedPosts } = await fetchBlogFromBackend(slug);
 
   if (!post) {
     notFound();
   }
-
-  const relatedPosts = blogPosts
-    .filter((p) => p.id !== post.id)
-    .slice(0, 3);
 
   return (
     <>
@@ -64,11 +116,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               </span>
               <span className="text-xs text-[#D1D1D1] flex items-center gap-1 font-medium">
                 <Calendar className="w-3.5 h-3.5 text-[#FF5A1F]" />
-                {new Date(post.date).toLocaleDateString("en-US", {
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatDate(post)}
               </span>
               <span className="text-[#444444]">•</span>
               <span className="text-xs text-[#D1D1D1] flex items-center gap-1 font-medium">
@@ -111,7 +159,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           {/* Featured Hero Image */}
           <div className="relative aspect-[16/9] w-full rounded-3xl overflow-hidden shadow-2xl border border-[#333333] bg-[#222222] mb-12">
             <Image
-              src={post.coverImage}
+              src={resolveCover(post)}
               alt={post.title}
               fill
               priority
@@ -137,7 +185,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           {/* Tags */}
           <div className="pt-8 mt-12 border-t border-[#333333] flex flex-wrap items-center gap-2">
             <Tag className="w-4 h-4 text-[#FF5A1F] mr-1" />
-            {post.tags.map((tag) => (
+            {(post.tags || []).map((tag) => (
               <span
                 key={tag}
                 className="px-3 py-1 rounded-full bg-[#222222] border border-[#333333] text-xs font-medium text-[#D1D1D1]"
@@ -205,15 +253,15 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {relatedPosts.map((related) => (
+              {relatedPosts.map((related, idx) => (
                 <Link
-                  key={related.id}
+                  key={related.id || related._id || `rel-${idx}`}
                   href={`/blog/${related.slug}`}
                   className="bg-[#222222] rounded-2xl overflow-hidden border border-[#333333] shadow-md hover:border-[#FF5A1F]/50 transition-all duration-300 group flex flex-col justify-between"
                 >
                   <div className="relative aspect-[16/10] w-full bg-[#171717] overflow-hidden">
                     <Image
-                      src={related.coverImage}
+                      src={resolveCover(related)}
                       alt={related.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-500"

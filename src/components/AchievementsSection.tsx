@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { achievementsData as defaultAchievements } from "@/data/achievements";
-import { AchievementRecord, api, getLocalCollection } from "@/lib/api";
+import { AchievementRecord, api } from "@/lib/api";
 import SectionHeading from "@/components/SectionHeading";
 
 export default function AchievementsSection() {
@@ -13,15 +13,8 @@ export default function AchievementsSection() {
     let isMounted = true;
 
     const syncAchievements = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<AchievementRecord>("achievements", defaultAchievements);
-      if (local) {
-        setAchievements(local);
-      }
-
       const res = await api.achievements.getAll();
-      if (isMounted && res.data) {
+      if (isMounted && res.success && res.data) {
         setAchievements(res.data);
       }
     };

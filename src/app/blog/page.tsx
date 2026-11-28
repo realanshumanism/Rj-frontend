@@ -7,7 +7,7 @@ import { Search, Calendar, Clock, ArrowRight, BookOpen } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { blogPosts as defaultBlogs } from "@/data/blogs";
-import { api, BlogRecord, getLocalCollection } from "@/lib/api";
+import { api, BlogRecord } from "@/lib/api";
 
 function resolveBlogCover(post: BlogRecord): string {
   if (typeof post.coverImage === "string" && post.coverImage.trim()) {
@@ -22,6 +22,18 @@ function resolveBlogCover(post: BlogRecord): string {
   return "/cultural.jpg";
 }
 
+function formatBlogDate(post: BlogRecord): string {
+  const raw = post.publishedDate || post.date || post.createdAt;
+  if (!raw) return "Recent";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function BlogListingPage() {
   const [blogs, setBlogs] = useState<BlogRecord[]>(defaultBlogs);
   const [activeCategory, setActiveCategory] = useState<string>("All");
@@ -31,15 +43,8 @@ export default function BlogListingPage() {
     let isMounted = true;
 
     const syncBlogs = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      if (local) {
-        setBlogs(local);
-      }
-
       const res = await api.blogs.getAllPublic();
-      if (isMounted && res.data) {
+      if (isMounted && res.success && res.data) {
         setBlogs(res.data);
       }
     };
@@ -192,11 +197,7 @@ export default function BlogListingPage() {
                       <div className="flex items-center gap-3 text-[11px] text-[#B5B5B5] font-medium">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-[#FF5A1F]" />
-                          {new Date(post.date).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                          {formatBlogDate(post)}
                         </span>
                         <span>•</span>
                         <span className="flex items-center gap-1">

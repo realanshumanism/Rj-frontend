@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Calendar, Clock, ArrowUpRight } from "lucide-react";
 import { blogPosts as defaultBlogs } from "@/data/blogs";
-import { api, BlogRecord, getLocalCollection } from "@/lib/api";
+import { api, BlogRecord } from "@/lib/api";
 import SectionHeading from "@/components/SectionHeading";
 
 function resolveBlogCover(blog: BlogRecord): string {
@@ -21,6 +21,18 @@ function resolveBlogCover(blog: BlogRecord): string {
   return "/cultural.jpg";
 }
 
+function formatBlogDate(blog: BlogRecord): string {
+  const raw = blog.publishedDate || blog.date || blog.createdAt;
+  if (!raw) return "Recent";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function LatestBlogsSection() {
   const [blogs, setBlogs] = useState<BlogRecord[]>(defaultBlogs);
 
@@ -28,15 +40,8 @@ export default function LatestBlogsSection() {
     let isMounted = true;
 
     const syncBlogs = async () => {
-      await Promise.resolve();
-      if (!isMounted) return;
-      const local = getLocalCollection<BlogRecord>("blogs", defaultBlogs);
-      if (local) {
-        setBlogs(local);
-      }
-
       const res = await api.blogs.getAllPublic();
-      if (isMounted && res.data) {
+      if (isMounted && res.success && res.data) {
         setBlogs(res.data);
       }
     };
@@ -123,11 +128,7 @@ export default function LatestBlogsSection() {
                   <div className="flex items-center gap-3 text-[11px] font-medium" style={{ color: "#B5B5B5" }}>
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-[#FF5A1F]" />
-                      {new Date(blog.date).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      {formatBlogDate(blog)}
                     </span>
                     <span>•</span>
                     <span className="flex items-center gap-1">
