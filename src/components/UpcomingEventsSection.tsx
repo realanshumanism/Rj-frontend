@@ -54,7 +54,7 @@ export default function UpcomingEventsSection() {
                   </p>
                 </div>
                 <Link
-                  href="/contact"
+                  href="/contact#booking-form"
                   className="w-full flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#FF5A1F] hover:bg-[#e04810] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[#FF5A1F]/30 transition-all cursor-pointer"
                 >
                   Book RJ Anshuman

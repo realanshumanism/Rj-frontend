@@ -1,12 +1,17 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import { Mail, MapPin, Sparkles, Radio } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BookingForm from "@/components/BookingForm";
 
 export default function Contact() {
+  useEffect(() => {
+    if (!window.location.hash && !window.location.search.includes("ref=")) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
   const contactDetails = {
     email: "real.anshumanism@gmail.com",
     instagram: "@rj.anshuman",
@@ -140,7 +145,7 @@ export default function Contact() {
           </div>
 
           {/* Booking Inquiry Form Column */}
-          <div className="lg:col-span-7">
+          <div id="booking-form" className="lg:col-span-7 scroll-mt-24 sm:scroll-mt-28">
             <Suspense fallback={<div className="text-[#888888] text-center py-10">Loading inquiry form...</div>}>
               <BookingForm />
             </Suspense>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Send, AlertCircle, Info } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -15,6 +16,10 @@ interface FormData {
 }
 
 export default function BookingForm() {
+  const searchParams = useSearchParams();
+  const formContainerRef = useRef<HTMLDivElement | null>(null);
+  const fullNameInputRef = useRef<HTMLInputElement | null>(null);
+
   const [formData, setFormData] = useState<FormData>({
     fullName: "",
     email: "",
@@ -39,6 +44,52 @@ export default function BookingForm() {
     "Blogging & Travel Stories",
     "Other Inquiries",
   ];
+
+  const scrollAndFocusBookingForm = useCallback(() => {
+    const targetEl =
+      document.getElementById("booking-form") || formContainerRef.current;
+    if (!targetEl) return;
+
+    const headerOffset = window.innerWidth < 768 ? 84 : 96;
+    const targetTop = Math.max(
+      0,
+      targetEl.getBoundingClientRect().top + window.scrollY - headerOffset
+    );
+
+    window.scrollTo({ top: targetTop, behavior: "smooth" });
+    window.setTimeout(() => {
+      fullNameInputRef.current?.focus({ preventScroll: true });
+    }, 450);
+  }, []);
+
+  useEffect(() => {
+    const refParam = searchParams.get("ref");
+    const shouldScrollToForm =
+      window.location.hash === "#booking-form" || Boolean(refParam);
+
+    if (shouldScrollToForm) {
+      const timer = window.setTimeout(scrollAndFocusBookingForm, 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, [searchParams, scrollAndFocusBookingForm]);
+
+  useEffect(() => {
+    const handleHashOrBookingFocus = () => {
+      if (window.location.hash === "#booking-form") {
+        scrollAndFocusBookingForm();
+      }
+    };
+    const handleCustomBookingScroll = () => {
+      scrollAndFocusBookingForm();
+    };
+
+    window.addEventListener("hashchange", handleHashOrBookingFocus);
+    window.addEventListener("rj_scroll_to_booking", handleCustomBookingScroll);
+    return () => {
+      window.removeEventListener("hashchange", handleHashOrBookingFocus);
+      window.removeEventListener("rj_scroll_to_booking", handleCustomBookingScroll);
+    };
+  }, [scrollAndFocusBookingForm]);
 
   const validate = () => {
     const newErrors: Partial<FormData> = {};
@@ -155,16 +206,18 @@ export default function BookingForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-[#222222] rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl border border-[#333333] relative text-white">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        {/* Full Name */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-bold tracking-wider text-white uppercase">
-            Full Name *
-          </label>
-          <input
-            type="text"
-            name="fullName"
+    <div ref={formContainerRef}>
+      <form onSubmit={handleSubmit} className="bg-[#222222] rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl border border-[#333333] relative text-white">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          {/* Full Name */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold tracking-wider text-white uppercase">
+              Full Name *
+            </label>
+            <input
+              ref={fullNameInputRef}
+              type="text"
+              name="fullName"
             value={formData.fullName}
             onChange={handleChange}
             placeholder="e.g. Vikram Sharma"
@@ -327,5 +380,6 @@ export default function BookingForm() {
         </button>
       </div>
     </form>
+    </div>
   );
 }

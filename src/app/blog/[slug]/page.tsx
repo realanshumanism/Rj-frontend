@@ -225,7 +225,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </div>
             <div className="shrink-0">
               <Link
-                href="/contact"
+                href="/contact#booking-form"
                 className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-md shadow-[#FF5A1F]/30"
               >
                 Book RJ

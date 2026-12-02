@@ -142,7 +142,7 @@ export default function Footer() {
 
           <div className="pt-2">
             <Link
-              href="/contact?ref=footer"
+              href="/contact#booking-form"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FF5A1F] hover:bg-[#e04810] text-white font-bold text-xs tracking-wider uppercase transition-colors shadow-sm"
             >
               Inquire Booking

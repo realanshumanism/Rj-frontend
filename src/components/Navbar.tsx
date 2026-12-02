@@ -22,6 +22,25 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const handleContactNavClick = (closeDrawer = false) => {
+    if (closeDrawer) setIsOpen(false);
+    if (pathname === "/contact") {
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState(null, "", "/contact");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleBookNavClick = (e: React.MouseEvent, closeDrawer = false) => {
+    if (closeDrawer) setIsOpen(false);
+    if (pathname === "/contact") {
+      e.preventDefault();
+      window.history.replaceState(null, "", "/contact#booking-form");
+      window.dispatchEvent(new CustomEvent("rj_scroll_to_booking"));
+    }
+  };
+
   const navLinks = [
     { name: "HOME", path: "/" },
     { name: "ABOUT", path: "/about" },
@@ -65,6 +84,7 @@ export default function Navbar() {
                 <Link
                   key={link.name}
                   href={link.path}
+                  onClick={link.path === "/contact" ? () => handleContactNavClick(false) : undefined}
                   className={`text-xs tracking-widest font-bold transition-all duration-200 relative py-1.5 hover:text-[#FF5A1F] ${isActive ? "text-[#FF5A1F]" : "text-[#D1D1D1]"
                     }`}
                 >
@@ -80,7 +100,8 @@ export default function Navbar() {
           {/* Desktop CTA */}
           <div className="hidden lg:flex items-center gap-3">
             <Link
-              href="/contact?ref=book"
+              href="/contact#booking-form"
+              onClick={(e) => handleBookNavClick(e, false)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FF5A1F] hover:bg-[#e04810] text-white font-bold text-xs tracking-widest shadow-md shadow-[#FF5A1F]/30 hover:shadow-lg hover:shadow-[#FF5A1F]/40 transform hover:-translate-y-0.5 active:translate-y-0 transition-all uppercase"
             >
               <Radio className="w-3.5 h-3.5 animate-pulse" />
@@ -117,7 +138,9 @@ export default function Navbar() {
               <Link
                 key={link.name}
                 href={link.path}
-                onClick={() => setIsOpen(false)}
+                onClick={() =>
+                  link.path === "/contact" ? handleContactNavClick(true) : setIsOpen(false)
+                }
                 className={`text-lg sm:text-xl tracking-wider font-black transition-all flex items-center justify-between py-2.5 sm:py-3 border-b border-white/5 ${isActive ? "text-[#FF5A1F]" : "text-white hover:text-[#FF5A1F]"
                   }`}
               >
@@ -130,8 +153,8 @@ export default function Navbar() {
 
         <div className="pt-8 space-y-4 border-t border-white/10 mt-6">
           <Link
-            href="/contact?ref=book"
-            onClick={() => setIsOpen(false)}
+            href="/contact#booking-form"
+            onClick={(e) => handleBookNavClick(e, true)}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#FF5A1F] text-white font-bold text-sm tracking-wider uppercase shadow-lg shadow-[#FF5A1F]/30 active:scale-95 transition-all min-h-[48px]"
           >
             <Radio className="w-4 h-4 animate-pulse" />

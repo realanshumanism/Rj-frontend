@@ -223,7 +223,7 @@ export default function Services() {
             </p>
             <div className="pt-4">
               <Link
-                href="/contact"
+                href="/contact#booking-form"
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold text-xs uppercase tracking-widest shadow-xl shadow-[#FF5A1F]/30 transition-all hover:scale-105"
               >
                 Go to Booking Form

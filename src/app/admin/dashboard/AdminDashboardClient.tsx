@@ -94,13 +94,18 @@ export default function AdminDashboardClient({
   const [blogImageUrl, setBlogImageUrl] = useState<string>("");
   const [showAudioModal, setShowAudioModal] = useState<boolean>(false);
   const [editingAudio, setEditingAudio] = useState<AudioRecord | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioUrlInput, setAudioUrlInput] = useState<string>("");
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false);
+  const [editingGallery, setEditingGallery] = useState<GalleryRecord | null>(null);
   const [galleryImageFile, setGalleryImageFile] = useState<File | null>(null);
   const [galleryImageUrl, setGalleryImageUrl] = useState<string>("");
   const [showVideoModal, setShowVideoModal] = useState<boolean>(false);
+  const [editingVideo, setEditingVideo] = useState<VideoRecord | null>(null);
   const [videoThumbFile, setVideoThumbFile] = useState<File | null>(null);
   const [videoThumbUrl, setVideoThumbUrl] = useState<string>("");
   const [showAchievementModal, setShowAchievementModal] = useState<boolean>(false);
+  const [editingAchievement, setEditingAchievement] = useState<AchievementRecord | null>(null);
   const [showWorkModal, setShowWorkModal] = useState<boolean>(false);
   const [editingWork, setEditingWork] = useState<WorkRecord | null>(null);
   const [workImageFile, setWorkImageFile] = useState<File | null>(null);
@@ -152,16 +157,34 @@ export default function AdminDashboardClient({
     setShowBlogModal(true);
   };
 
-  const openGalleryModal = () => {
+  const openAudioModal = (track: AudioRecord | null = null) => {
+    setEditingAudio(track);
+    setAudioFile(null);
+    setAudioUrlInput(track?.audioFile?.url || track?.audioUrl || track?.src || "");
+    setShowAudioModal(true);
+  };
+
+  const openGalleryModal = (item: GalleryRecord | null = null) => {
+    setEditingGallery(item);
     setGalleryImageFile(null);
-    setGalleryImageUrl("");
+    setGalleryImageUrl(
+      item ? extractAssetUrl(item.image, "/images/gallery/radio/rj-studio.jpg", item.imageUrl) : ""
+    );
     setShowGalleryModal(true);
   };
 
-  const openVideoModal = () => {
+  const openVideoModal = (video: VideoRecord | null = null) => {
+    setEditingVideo(video);
     setVideoThumbFile(null);
-    setVideoThumbUrl("");
+    setVideoThumbUrl(
+      video ? extractAssetUrl(video.thumbnail, "/cultural.jpg", video.thumbnailUrl) : ""
+    );
     setShowVideoModal(true);
+  };
+
+  const openAchievementModal = (ach: AchievementRecord | null = null) => {
+    setEditingAchievement(ach);
+    setShowAchievementModal(true);
   };
 
   const openWorkModal = (work: WorkRecord | null = null) => {
@@ -687,10 +710,7 @@ export default function AdminDashboardClient({
                   <span>+ Write Blog</span>
                 </button>
                 <button
-                  onClick={() => {
-                    setEditingAudio(null);
-                    setShowAudioModal(true);
-                  }}
+                  onClick={() => openAudioModal(null)}
                   className="flex items-center justify-center gap-2 px-3 py-3 rounded-2xl bg-[#171717] hover:bg-[#2A2A2A] border border-[#333333] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
                 >
                   <Music className="w-4 h-4 text-[#FF9F1C] shrink-0" />
@@ -1091,10 +1111,7 @@ export default function AdminDashboardClient({
                 <p className="text-xs text-[#D1D1D1]">Manage voice packs and morning radio highlight tracks.</p>
               </div>
               <button
-                onClick={() => {
-                  setEditingAudio(null);
-                  setShowAudioModal(true);
-                }}
+                onClick={() => openAudioModal(null)}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#e04a13] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -1120,10 +1137,7 @@ export default function AdminDashboardClient({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => {
-                        setEditingAudio(track);
-                        setShowAudioModal(true);
-                      }}
+                      onClick={() => openAudioModal(track)}
                       className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:p-2 rounded-xl sm:rounded-lg bg-[#171717] sm:bg-transparent hover:bg-[#171717] text-[#D1D1D1] hover:text-white text-xs font-semibold cursor-pointer"
                       title="Edit Track"
                     >
@@ -1179,13 +1193,22 @@ export default function AdminDashboardClient({
                       <h5 className="font-bold text-sm text-white truncate">{item.title}</h5>
                       <p className="text-xs text-[#D1D1D1] truncate">{item.location || "Udaipur"}</p>
                     </div>
-                    <button
-                      onClick={() => handleDeleteGallery(item.id || item._id || "", item.title)}
-                      className="p-2.5 rounded-xl bg-red-950/30 hover:bg-red-950 text-red-400 shrink-0 cursor-pointer"
-                      title="Delete Photo"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      <button
+                        onClick={() => openGalleryModal(item)}
+                        className="p-2 rounded-xl bg-[#222222] hover:bg-[#2A2A2A] text-[#D1D1D1] hover:text-white cursor-pointer"
+                        title="Edit Photo"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteGallery(item.id || item._id || "", item.title)}
+                        className="p-2 rounded-xl bg-red-950/30 hover:bg-red-950 text-red-400 cursor-pointer"
+                        title="Delete Photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -1230,12 +1253,19 @@ export default function AdminDashboardClient({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
+                      onClick={() => openVideoModal(video)}
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:p-2 rounded-xl sm:rounded-lg bg-[#171717] sm:bg-transparent hover:bg-[#171717] text-[#D1D1D1] hover:text-white text-xs font-semibold cursor-pointer"
+                      title="Edit Video"
+                    >
+                      <Edit className="w-4 h-4" />
+                      <span className="sm:hidden">Edit</span>
+                    </button>
+                    <button
                       onClick={() => handleDeleteVideo(video.id || video._id || "", video.title)}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:p-2 rounded-xl sm:rounded-lg bg-red-950/30 sm:bg-transparent hover:bg-red-950/40 text-red-400 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center justify-center px-3 py-2 sm:p-2 rounded-xl sm:rounded-lg bg-red-950/30 sm:bg-transparent hover:bg-red-950/40 text-red-400 cursor-pointer"
                       title="Delete Video"
                     >
                       <Trash2 className="w-4 h-4" />
-                      <span className="sm:hidden">Delete Video</span>
                     </button>
                   </div>
                 </div>
@@ -1255,7 +1285,7 @@ export default function AdminDashboardClient({
                 <p className="text-xs text-[#D1D1D1]">Document radio milestones, awards, and major anchorings.</p>
               </div>
               <button
-                onClick={() => setShowAchievementModal(true)}
+                onClick={() => openAchievementModal(null)}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#e04a13] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -1275,7 +1305,14 @@ export default function AdminDashboardClient({
                   <h5 className="font-bold text-sm text-white">{item.title}</h5>
                   <p className="text-xs text-[#888888] font-medium">{item.organization}</p>
                   <p className="text-xs text-[#D1D1D1]">{item.description}</p>
-                  <div className="pt-2 flex justify-end border-t border-[#333333]">
+                  <div className="pt-2 flex justify-end gap-2 border-t border-[#333333]">
+                    <button
+                      onClick={() => openAchievementModal(item)}
+                      className="px-3 py-1.5 rounded-lg bg-[#222222] hover:bg-[#2A2A2A] text-[#D1D1D1] hover:text-white text-xs cursor-pointer flex items-center gap-1 font-bold"
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
                     <button
                       onClick={() => handleDeleteAchievement(item.id || item._id || "", item.title)}
                       className="px-3 py-1.5 rounded-lg bg-red-950/30 hover:bg-red-950/50 text-red-400 text-xs cursor-pointer flex items-center gap-1 font-bold"
@@ -1695,6 +1732,7 @@ export default function AdminDashboardClient({
             </div>
 
             <form
+              key={`audio-form-${editingAudio?.id || editingAudio?._id || "new"}`}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
@@ -1702,10 +1740,33 @@ export default function AdminDashboardClient({
                 const category = (form.elements.namedItem("category") as HTMLSelectElement).value;
                 const duration = (form.elements.namedItem("duration") as HTMLInputElement).value;
                 const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
+                const cleanUrl = audioUrlInput.trim();
+
+                if (audioFile && audioFile.size > 4 * 1024 * 1024) {
+                  showNotice("Audio file exceeds 4 MB serverless limit. Use a smaller MP3 clip or paste an audio URL.", "error");
+                  return;
+                }
 
                 if (editingAudio) {
-                  const updatedPayload = { title, category, duration, description };
-                  const res = await api.audio.update(editingAudio.id || editingAudio._id || "", updatedPayload);
+                  const payload = audioFile
+                    ? buildMultipartPayload(
+                        {
+                          title,
+                          category,
+                          duration: duration || "2:15",
+                          description,
+                        },
+                        "audioFile",
+                        audioFile
+                      )
+                    : {
+                        title,
+                        category,
+                        duration: duration || "2:15",
+                        description,
+                        ...(cleanUrl ? { audioUrl: cleanUrl } : {}),
+                      };
+                  const res = await api.audio.update(editingAudio.id || editingAudio._id || "", payload);
                   if (!res.success) {
                     showNotice(res.message || "Failed to update audio track.", "error");
                     return;
@@ -1713,33 +1774,67 @@ export default function AdminDashboardClient({
                   setAudioList((prev) =>
                     prev.map((t) =>
                       t.id === editingAudio.id || t._id === editingAudio._id
-                        ? (res.data ?? { ...t, ...updatedPayload })
+                        ? (res.data ?? { ...t, title, category, duration: duration || "2:15", description })
                         : t
                     )
                   );
                   showNotice(`Updated audio track "${title}"`);
                 } else {
-                  const newTrack = {
-                    title,
-                    category,
-                    duration: duration || "2:15",
-                    description,
-                    station: "92.7 BIG FM",
-                    badge: "Radio Highlight",
-                  };
-                  const res = await api.audio.create(newTrack);
+                  const payload = audioFile
+                    ? buildMultipartPayload(
+                        {
+                          title,
+                          category,
+                          duration: duration || "2:15",
+                          description,
+                          station: "92.7 BIG FM",
+                          badge: "Radio Highlight",
+                        },
+                        "audioFile",
+                        audioFile
+                      )
+                    : {
+                        title,
+                        category,
+                        duration: duration || "2:15",
+                        description,
+                        audioUrl:
+                          cleanUrl ||
+                          "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+                        station: "92.7 BIG FM",
+                        badge: "Radio Highlight",
+                      };
+                  const res = await api.audio.create(payload);
                   if (!res.success || !res.data) {
                     showNotice(res.message || "Failed to add audio track.", "error");
                     return;
                   }
                   const createdTrack = res.data;
-                  setAudioList((prev) => [...prev, createdTrack]);
+                  setAudioList((prev) => [createdTrack, ...prev]);
                   showNotice(`Added audio track "${title}"`);
                 }
                 setShowAudioModal(false);
               }}
               className="space-y-3 text-xs"
             >
+              <div className="space-y-2 p-3 bg-[#171717] border border-[#333333] rounded-2xl">
+                <label className="block font-bold uppercase text-[#888888]">
+                  Audio File (MP3 / WAV) or Link
+                </label>
+                <input
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/wav,audio/aac,audio/ogg,audio/*"
+                  onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
+                  className="block w-full text-xs text-[#D1D1D1] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF5A1F] file:text-white file:cursor-pointer"
+                />
+                <input
+                  type="url"
+                  value={audioUrlInput}
+                  onChange={(e) => setAudioUrlInput(e.target.value)}
+                  placeholder="Or paste MP3 URL (https://...)"
+                  className="w-full px-3.5 py-2.5 bg-[#222222] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
+                />
+              </div>
               <div className="space-y-1">
                 <label className="block font-bold uppercase text-[#888888]">Track Title *</label>
                 <input
@@ -1816,7 +1911,9 @@ export default function AdminDashboardClient({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-[#222222] border-t sm:border border-[#333333] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl relative text-white animate-fade-in">
             <div className="flex justify-between items-center border-b border-[#333333] pb-3">
-              <h4 className="text-base font-black uppercase text-white">Upload Gallery Image</h4>
+              <h4 className="text-base font-black uppercase text-white">
+                {editingGallery ? "Edit Gallery Photo" : "Upload Gallery Image"}
+              </h4>
               <button
                 onClick={() => setShowGalleryModal(false)}
                 className="p-1 rounded-lg hover:bg-[#171717] text-stone-400 hover:text-white cursor-pointer"
@@ -1826,6 +1923,7 @@ export default function AdminDashboardClient({
             </div>
 
             <form
+              key={`gallery-form-${editingGallery?.id || editingGallery?._id || "new"}`}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
@@ -1833,7 +1931,7 @@ export default function AdminDashboardClient({
                 const category = (form.elements.namedItem("category") as HTMLSelectElement).value;
                 const location = (form.elements.namedItem("location") as HTMLInputElement).value;
                 const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
-                const today = new Date().toISOString().split("T")[0];
+                const today = editingGallery?.date || new Date().toISOString().split("T")[0];
 
                 const payload = galleryImageFile
                   ? buildMultipartPayload(
@@ -1857,20 +1955,44 @@ export default function AdminDashboardClient({
                       date: today,
                       featured: true,
                     };
-                const res = await api.gallery.create(payload);
-                if (!res.success || !res.data) {
-                  showNotice(res.message || "Failed to add gallery photo.", "error");
-                  return;
+
+                if (editingGallery) {
+                  const res = await api.gallery.update(editingGallery.id || editingGallery._id || "", payload);
+                  if (!res.success) {
+                    showNotice(res.message || "Failed to update gallery photo.", "error");
+                    return;
+                  }
+                  setGalleryList((prev) =>
+                    prev.map((item) =>
+                      item.id === editingGallery.id || item._id === editingGallery._id
+                        ? (res.data ?? {
+                            ...item,
+                            title,
+                            category,
+                            location: location || "Udaipur, Rajasthan",
+                            description,
+                            imageUrl: galleryImageUrl || "/images/gallery/radio/rj-studio.jpg",
+                          })
+                        : item
+                    )
+                  );
+                  showNotice(`Updated photo "${title}"`);
+                } else {
+                  const res = await api.gallery.create(payload);
+                  if (!res.success || !res.data) {
+                    showNotice(res.message || "Failed to add gallery photo.", "error");
+                    return;
+                  }
+                  const createdItem = res.data;
+                  setGalleryList((prev) => [createdItem, ...prev]);
+                  showNotice(`Added photo "${title}" to gallery.`);
                 }
-                const createdItem = res.data;
-                setGalleryList((prev) => [createdItem, ...prev]);
-                showNotice(`Added photo "${title}" to gallery.`);
                 setShowGalleryModal(false);
               }}
               className="space-y-3 text-xs"
             >
               <AdminImagePicker
-                key="gallery-img-new"
+                key={`gallery-img-${editingGallery?.id || editingGallery?._id || "new"}`}
                 label="Gallery Photo"
                 selectedFile={galleryImageFile}
                 onFileSelect={setGalleryImageFile}
@@ -1883,6 +2005,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Photo Title *</label>
                 <input
                   name="title"
+                  defaultValue={editingGallery?.title || ""}
                   required
                   placeholder="e.g. Udaipur Lakeside Festival Stage"
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
@@ -1894,7 +2017,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Category *</label>
                   <select
                     name="category"
-                    defaultValue="Events"
+                    defaultValue={editingGallery?.category || "Events"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   >
                     <option value="Radio Studio">Radio Studio</option>
@@ -1909,7 +2032,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Location</label>
                   <input
                     name="location"
-                    defaultValue="Udaipur, Rajasthan"
+                    defaultValue={editingGallery?.location || "Udaipur, Rajasthan"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   />
                 </div>
@@ -1919,6 +2042,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Caption / Description</label>
                 <textarea
                   name="description"
+                  defaultValue={editingGallery?.description || ""}
                   rows={2}
                   placeholder="Context about this photograph..."
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
@@ -1937,7 +2061,7 @@ export default function AdminDashboardClient({
                   type="submit"
                   className="w-full sm:w-auto px-5 py-3 sm:py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold uppercase tracking-wider shadow-md shadow-[#FF5A1F]/30 cursor-pointer"
                 >
-                  Upload Photo
+                  {editingGallery ? "Save Changes" : "Upload Photo"}
                 </button>
               </div>
             </form>
@@ -1952,7 +2076,9 @@ export default function AdminDashboardClient({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-[#222222] border-t sm:border border-[#333333] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl relative text-white animate-fade-in">
             <div className="flex justify-between items-center border-b border-[#333333] pb-3">
-              <h4 className="text-base font-black uppercase text-white">Add Video Reel Link</h4>
+              <h4 className="text-base font-black uppercase text-white">
+                {editingVideo ? "Edit Video Reel" : "Add Video Reel Link"}
+              </h4>
               <button
                 onClick={() => setShowVideoModal(false)}
                 className="p-1 rounded-lg hover:bg-[#171717] text-stone-400 hover:text-white cursor-pointer"
@@ -1962,6 +2088,7 @@ export default function AdminDashboardClient({
             </div>
 
             <form
+              key={`video-form-${editingVideo?.id || editingVideo?._id || "new"}`}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
@@ -1979,9 +2106,9 @@ export default function AdminDashboardClient({
                         videoUrl,
                         duration: duration || "1:30",
                         description,
-                        views: "1.2K",
-                        location: "Udaipur",
-                        badge: "New Video",
+                        views: editingVideo?.views || "1.2K",
+                        location: editingVideo?.location || "Udaipur",
+                        badge: editingVideo?.badge || "New Video",
                       },
                       "thumbnail",
                       videoThumbFile
@@ -1993,24 +2120,49 @@ export default function AdminDashboardClient({
                       duration: duration || "1:30",
                       thumbnailUrl: videoThumbUrl || "/cultural.jpg",
                       description,
-                      views: "1.2K",
-                      location: "Udaipur",
-                      badge: "New Video",
+                      views: editingVideo?.views || "1.2K",
+                      location: editingVideo?.location || "Udaipur",
+                      badge: editingVideo?.badge || "New Video",
                     };
-                const res = await api.videos.create(payload);
-                if (!res.success || !res.data) {
-                  showNotice(res.message || "Failed to add video reel.", "error");
-                  return;
+
+                if (editingVideo) {
+                  const res = await api.videos.update(editingVideo.id || editingVideo._id || "", payload);
+                  if (!res.success) {
+                    showNotice(res.message || "Failed to update video reel.", "error");
+                    return;
+                  }
+                  setVideoList((prev) =>
+                    prev.map((v) =>
+                      v.id === editingVideo.id || v._id === editingVideo._id
+                        ? (res.data ?? {
+                            ...v,
+                            title,
+                            category,
+                            videoUrl,
+                            duration: duration || "1:30",
+                            thumbnailUrl: videoThumbUrl || "/cultural.jpg",
+                            description,
+                          })
+                        : v
+                    )
+                  );
+                  showNotice(`Updated video reel "${title}"`);
+                } else {
+                  const res = await api.videos.create(payload);
+                  if (!res.success || !res.data) {
+                    showNotice(res.message || "Failed to add video reel.", "error");
+                    return;
+                  }
+                  const createdVid = res.data;
+                  setVideoList((prev) => [createdVid, ...prev]);
+                  showNotice(`Added video reel "${title}"`);
                 }
-                const createdVid = res.data;
-                setVideoList((prev) => [createdVid, ...prev]);
-                showNotice(`Added video reel "${title}"`);
                 setShowVideoModal(false);
               }}
               className="space-y-3 text-xs"
             >
               <AdminImagePicker
-                key="video-thumb-new"
+                key={`video-thumb-${editingVideo?.id || editingVideo?._id || "new"}`}
                 label="Thumbnail Image"
                 selectedFile={videoThumbFile}
                 onFileSelect={setVideoThumbFile}
@@ -2024,6 +2176,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Video Title *</label>
                 <input
                   name="title"
+                  defaultValue={editingVideo?.title || ""}
                   required
                   placeholder="e.g. Grand Stage Opening at Lakeside Fest"
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
@@ -2035,7 +2188,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Category *</label>
                   <select
                     name="category"
-                    defaultValue="Event Hosting"
+                    defaultValue={editingVideo?.category || "Event Hosting"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   >
                     <option value="Radio Shows">Radio Shows</option>
@@ -2049,7 +2202,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Duration (MM:SS)</label>
                   <input
                     name="duration"
-                    defaultValue="2:00"
+                    defaultValue={editingVideo?.duration || "2:00"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   />
                 </div>
@@ -2061,7 +2214,10 @@ export default function AdminDashboardClient({
                   name="videoUrl"
                   required
                   placeholder="https://..."
-                  defaultValue="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+                  defaultValue={
+                    editingVideo?.videoUrl ||
+                    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+                  }
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                 />
               </div>
@@ -2070,6 +2226,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Description *</label>
                 <textarea
                   name="description"
+                  defaultValue={editingVideo?.description || ""}
                   required
                   rows={2}
                   placeholder="Video overview..."
@@ -2089,7 +2246,7 @@ export default function AdminDashboardClient({
                   type="submit"
                   className="w-full sm:w-auto px-5 py-3 sm:py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold uppercase tracking-wider shadow-md shadow-[#FF5A1F]/30 cursor-pointer"
                 >
-                  Add Video
+                  {editingVideo ? "Save Changes" : "Add Video"}
                 </button>
               </div>
             </form>
@@ -2104,7 +2261,9 @@ export default function AdminDashboardClient({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-[#222222] border-t sm:border border-[#333333] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl relative text-white animate-fade-in">
             <div className="flex justify-between items-center border-b border-[#333333] pb-3">
-              <h4 className="text-base font-black uppercase text-white">Add Career Milestone</h4>
+              <h4 className="text-base font-black uppercase text-white">
+                {editingAchievement ? "Edit Career Milestone" : "Add Career Milestone"}
+              </h4>
               <button
                 onClick={() => setShowAchievementModal(false)}
                 className="p-1 rounded-lg hover:bg-[#171717] text-stone-400 hover:text-white cursor-pointer"
@@ -2114,6 +2273,7 @@ export default function AdminDashboardClient({
             </div>
 
             <form
+              key={`ach-form-${editingAchievement?.id || editingAchievement?._id || "new"}`}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
@@ -2124,7 +2284,7 @@ export default function AdminDashboardClient({
                 const badge = (form.elements.namedItem("badge") as HTMLInputElement).value;
                 const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
 
-                const newAch = {
+                const achPayload = {
                   year: year || "2026",
                   title,
                   organization,
@@ -2132,14 +2292,34 @@ export default function AdminDashboardClient({
                   badge: badge || "Excellence",
                   description,
                 };
-                const res = await api.achievements.create(newAch);
-                if (!res.success || !res.data) {
-                  showNotice(res.message || "Failed to add milestone.", "error");
-                  return;
+
+                if (editingAchievement) {
+                  const res = await api.achievements.update(
+                    editingAchievement.id || editingAchievement._id || "",
+                    achPayload
+                  );
+                  if (!res.success) {
+                    showNotice(res.message || "Failed to update milestone.", "error");
+                    return;
+                  }
+                  setAchievements((prev) =>
+                    prev.map((a) =>
+                      a.id === editingAchievement.id || a._id === editingAchievement._id
+                        ? (res.data ?? { ...a, ...achPayload })
+                        : a
+                    )
+                  );
+                  showNotice(`Updated milestone "${title}"`);
+                } else {
+                  const res = await api.achievements.create(achPayload);
+                  if (!res.success || !res.data) {
+                    showNotice(res.message || "Failed to add milestone.", "error");
+                    return;
+                  }
+                  const createdAch = res.data;
+                  setAchievements((prev) => [createdAch, ...prev]);
+                  showNotice(`Added milestone "${title}"`);
                 }
-                const createdAch = res.data;
-                setAchievements((prev) => [createdAch, ...prev]);
-                showNotice(`Added milestone "${title}"`);
                 setShowAchievementModal(false);
               }}
               className="space-y-3 text-xs"
@@ -2148,6 +2328,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Milestone Title *</label>
                 <input
                   name="title"
+                  defaultValue={editingAchievement?.title || ""}
                   required
                   placeholder="e.g. Lead Anchor - National Youth Summit"
                   className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
@@ -2159,7 +2340,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Year / Timeline *</label>
                   <input
                     name="year"
-                    defaultValue="2026"
+                    defaultValue={editingAchievement?.year || "2026"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   />
                 </div>
@@ -2167,7 +2348,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Badge Text *</label>
                   <input
                     name="badge"
-                    defaultValue="Stage Anchor"
+                    defaultValue={editingAchievement?.badge || "Stage Anchor"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   />
                 </div>
@@ -2178,6 +2359,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Organization *</label>
                   <input
                     name="organization"
+                    defaultValue={editingAchievement?.organization || ""}
                     required
                     placeholder="e.g. Rajasthan Tourism"
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
@@ -2187,7 +2369,7 @@ export default function AdminDashboardClient({
                   <label className="block font-bold uppercase text-[#888888]">Category *</label>
                   <select
                     name="category"
-                    defaultValue="Stage Host"
+                    defaultValue={editingAchievement?.category || "Stage Host"}
                     className="w-full px-3.5 py-2.5 bg-[#171717] border border-[#333333] rounded-xl text-white text-base sm:text-xs focus:outline-none focus:border-[#FF5A1F]"
                   >
                     <option value="Radio Milestone">Radio Milestone</option>
@@ -2202,6 +2384,7 @@ export default function AdminDashboardClient({
                 <label className="block font-bold uppercase text-[#888888]">Description *</label>
                 <textarea
                   name="description"
+                  defaultValue={editingAchievement?.description || ""}
                   required
                   rows={2}
                   placeholder="Details about this honor or milestone..."
@@ -2221,7 +2404,7 @@ export default function AdminDashboardClient({
                   type="submit"
                   className="w-full sm:w-auto px-5 py-3 sm:py-2 rounded-xl bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold uppercase tracking-wider shadow-md shadow-[#FF5A1F]/30 cursor-pointer"
                 >
-                  Save Milestone
+                  {editingAchievement ? "Save Changes" : "Save Milestone"}
                 </button>
               </div>
             </form>

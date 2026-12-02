@@ -25,6 +25,8 @@ import MusicSection from "@/components/MusicSection";
 import UpcomingEventsSection from "@/components/UpcomingEventsSection";
 import LatestBlogsSection from "@/components/LatestBlogsSection";
 import InstagramShowcase from "@/components/InstagramShowcase";
+import FeaturedWorkSection from "@/components/FeaturedWorkSection";
+import FeaturedGallerySection from "@/components/FeaturedGallerySection";
 
 export default function Home() {
   const services = [
@@ -97,27 +99,6 @@ export default function Home() {
         "Visual Travelogue Video Shorts",
       ],
       link: "/services#blogging-travel",
-    },
-  ];
-
-  const featuredWork = [
-    {
-      title: "Big Chai Morning Show",
-      desc: "Prime-time morning broadcast on 92.7 BIG FM connecting with thousands across Southern Rajasthan.",
-      image: "/images/gallery/radio/rj-studio.jpg",
-      tag: "Radio Broadcast",
-    },
-    {
-      title: "Lakeside Cultural Festival",
-      desc: "Stage anchoring and crowd engagement for Udaipur's flagship lakeside gathering at Fateh Sagar.",
-      image: "/cultural.jpg",
-      tag: "Live Anchoring",
-    },
-    {
-      title: "Kumbalgarh Fort Travel Diary",
-      desc: "Documentary exploration and photo essays celebrating the Great Wall of Mewar.",
-      image: "/Kumbalgarh.jpg",
-      tag: "Travel & Heritage",
     },
   ];
 
@@ -207,7 +188,7 @@ export default function Home() {
                   Listen to RJ Anshuman
                 </a>
                 <Link
-                  href="/contact"
+                  href="/contact#booking-form"
                   className="w-full sm:w-auto px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-[#222222] border border-white/15 hover:border-[#FF5A1F] hover:text-[#FF5A1F] text-white font-bold text-xs tracking-widest uppercase text-center shadow-md transform hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 min-h-[48px]"
                 >
                   <Radio className="w-4 h-4 text-[#FF5A1F]" />
@@ -446,62 +427,9 @@ export default function Home() {
         </section>
 
         {/* ================================================== */}
-        {/* 5. FEATURED WORK / PORTFOLIO (Deep Charcoal)       */}
+        {/* 5. FEATURED WORK / PORTFOLIO (MongoDB Dynamic)     */}
         {/* ================================================== */}
-        <section className="py-24 bg-[#1F1F1F] text-white border-b border-[#2A2A2A]">
-          <div className="max-w-7xl mx-auto px-6 md:px-12 space-y-12">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-              <SectionHeading
-                badge="Selected Work"
-                title="From the Mic to the Stage"
-                subtitle="Highlights from radio broadcasts, lakeside festivals, and heritage vlogs."
-                align="left"
-                theme="dark"
-              />
-              <Link
-                href="/work"
-                className="inline-flex items-center gap-2 text-xs tracking-wider font-bold text-[#FF5A1F] hover:text-[#FF9F1C] uppercase pb-2 border-b-2 border-[#FF5A1F]/30 hover:border-[#FF5A1F] transition-colors"
-              >
-                <span>View Full Portfolio</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {featuredWork.map((work, idx) => (
-                <div
-                  key={idx}
-                  style={{ backgroundColor: "#222222", borderColor: "#333333" }}
-                  className="rounded-3xl overflow-hidden border shadow-lg hover:shadow-2xl hover:border-[#FF5A1F]/50 transition-all duration-300 group flex flex-col justify-between"
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ backgroundColor: "#171717" }}>
-                    <Image
-                      src={work.image}
-                      alt={work.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 400px"
-                    />
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF5A1F] text-white shadow-xs">
-                        {work.tag}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-6 space-y-2" style={{ backgroundColor: "#222222" }}>
-                    <h4 className="text-lg font-bold text-white group-hover:text-[#FF5A1F] transition-colors">
-                      {work.title}
-                    </h4>
-                    <p className="text-xs text-[#D1D1D1] leading-relaxed">
-                      {work.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <FeaturedWorkSection />
 
         {/* ================================================== */}
         {/* 6. VIDEO AND REELS SHOWCASE (Dark Charcoal)        */}
@@ -514,60 +442,9 @@ export default function Home() {
         <AchievementsSection />
 
         {/* ================================================== */}
-        {/* 8. FEATURED GALLERY (Deep Charcoal Section)        */}
+        {/* 8. FEATURED GALLERY (MongoDB Dynamic)              */}
         {/* ================================================== */}
-        <section className="py-24 bg-[#1F1F1F] text-white border-b border-[#2A2A2A]">
-          <div className="max-w-7xl mx-auto px-6 md:px-12 space-y-12">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-              <SectionHeading
-                badge="Visual Moments"
-                title="Moments in Focus"
-                subtitle="Capturing the spirit of radio broadcasts, live festival audiences, and travel."
-                align="left"
-                theme="dark"
-              />
-              <Link
-                href="/gallery"
-                className="inline-flex items-center gap-2 text-xs tracking-wider font-bold text-[#FF5A1F] hover:text-[#FF9F1C] uppercase pb-2 border-b-2 border-[#FF5A1F]/30 hover:border-[#FF5A1F] transition-colors"
-              >
-                <span>Browse Full Gallery</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-              {[
-                { img: "/images/gallery/radio/rj-studio.jpg", title: "92.7 BIG FM Studio", cat: "Radio" },
-                { img: "/cultural.jpg", title: "Lakeside Cultural Night", cat: "Events" },
-                { img: "/celebrity.jpg", title: "Star Interaction", cat: "Celebrity" },
-                { img: "/Kumbalgarh.jpg", title: "Kumbalgarh Fort", cat: "Travel" },
-              ].map((item, id) => (
-                <Link
-                  key={id}
-                  href="/gallery"
-                  style={{ backgroundColor: "#222222", borderColor: "#333333" }}
-                  className="group relative aspect-square rounded-3xl overflow-hidden border shadow-md hover:shadow-xl hover:border-[#FF5A1F]/50 transition-all"
-                >
-                  <Image
-                    src={item.img}
-                    alt={item.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    sizes="(max-width: 768px) 50vw, 25vw"
-                  />
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4 text-white">
-                    <span className="text-[10px] font-bold uppercase text-[#FF9F1C]">
-                      {item.cat}
-                    </span>
-                    <h5 className="text-sm font-bold truncate">
-                      {item.title}
-                    </h5>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
+        <FeaturedGallerySection />
 
         {/* ================================================== */}
         {/* 9. DEDICATED MUSIC SECTION (Deep Charcoal)         */}
@@ -611,7 +488,7 @@ export default function Home() {
 
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
-                href="/contact"
+                href="/contact#booking-form"
                 className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#FF5A1F] hover:bg-[#e04810] text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-[#FF5A1F]/30 transform hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
               >
                 Book RJ Anshuman Now

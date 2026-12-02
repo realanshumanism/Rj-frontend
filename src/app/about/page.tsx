@@ -1,6 +1,7 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SectionHeading from "@/components/SectionHeading";
+import AboutDynamicSections from "@/components/AboutDynamicSections";
 
 export default function About() {
   const experienceHighlights = [
@@ -14,50 +15,6 @@ export default function About() {
   const radioJourney = [
     "Began my radio journey in 2016 with an Australian FM station.",
     "Joined 92.7 BIG FM in January 2019 and have since been associated with radio broadcasting, content creation, and audience engagement.",
-  ];
-
-  const projects = [
-    {
-      title: "Mera Dil Kargil (2024)",
-      description:
-        "Selected as one of only two Radio Jockeys from India to attend the Kargil Vijay Diwas Silver Jubilee celebrations. Created exclusive ground reports and content from Kargil for three consecutive days for Big FM's pan-India network.",
-    },
-    {
-      title: "Meri Mati Mera Desh (2023)",
-      description:
-        "Hosted a special on-air show from Delhi and created ground-level content for the pan-India campaign.",
-    },
-    {
-      title: "STIHL India – Parivartan Mhaare Des, Khet Khet Sandesh",
-      description:
-        "Worked as a video host for the Rajasthan series, interacting with farmers and horticulture professionals across Ajmer, Bhilwara, Udaipur, and other locations.",
-    },
-    {
-      title: "Big Impact Awards, Big Womaniya Awards & Big Educator Awards",
-      description:
-        "Contributed to event planning, execution, hosting, and audience engagement.",
-    },
-    {
-      title: "Big Food Fest – World Record Series",
-      description:
-        "Associated with the multi-city event series across Jodhpur, Udaipur, Kota, Ajmer, and Bikaner.",
-    },
-    {
-      title: "Celebrity Events & Live Shows",
-      description:
-        "Hosted and coordinated on-ground engagements featuring renowned personalities, including Kailash Kher and Shaan.",
-    },
-  ];
-
-  const awards = [
-    {
-      title: "Big FM Debut RJ of the Year (2019)",
-      description: "Recognised for an outstanding beginning in radio broadcasting.",
-    },
-    {
-      title: "Big Igniter Award (2024)",
-      description: "Winner in the Best RJ – Non-Metro Markets category.",
-    },
   ];
 
   const skills = [
@@ -159,48 +116,7 @@ export default function About() {
           </div>
         </section>
 
-        <section className="px-6 py-16 sm:py-20">
-          <div className="mx-auto max-w-5xl">
-            <SectionHeading badge="Selected Work" title="Major Campaigns & Projects" />
-            <div className="grid gap-4 md:grid-cols-2">
-              {projects.map((project) => (
-                <article
-                  key={project.title}
-                  className="rounded-2xl border border-[#333333] bg-[#222222] p-6"
-                >
-                  <h3 className="text-base font-black leading-relaxed text-white">
-                    {project.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-7 text-[#D1D1D1]">
-                    {project.description}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="border-y border-[#2A2A2A] bg-[#1F1F1F] px-6 py-16 sm:py-20">
-          <div className="mx-auto max-w-5xl">
-            <SectionHeading badge="Recognition" title="Awards & Recognition" />
-            <div className="space-y-4">
-              {awards.map((award) => (
-                <article
-                  key={award.title}
-                  className="rounded-2xl border border-[#333333] bg-[#222222] p-5 sm:p-6"
-                >
-                  <h3 className="font-black text-white">{award.title}</h3>
-                  <p className="mt-1 text-sm leading-7 text-[#D1D1D1]">
-                    {award.description}
-                  </p>
-                </article>
-              ))}
-              <p className="rounded-2xl border border-[#333333] bg-[#222222] p-5 text-sm leading-7 text-[#D1D1D1] sm:p-6">
-                Appreciated for contributions to special campaigns and awareness initiatives associated with organisations including the Election Commission of India (ECI) and UNICEF.
-              </p>
-            </div>
-          </div>
-        </section>
+        <AboutDynamicSections />
 
         <section className="px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-5xl">

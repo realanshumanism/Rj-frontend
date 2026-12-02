@@ -484,19 +484,19 @@ export const api = {
       return { success: true, data: list };
     },
 
-    create: async (trackData: AudioPayload): Promise<ApiResponse<AudioRecord>> => {
+    create: async (trackData: AudioPayload | FormData): Promise<ApiResponse<AudioRecord>> => {
       const res = await fetchClient<AudioRecord>("/audio", {
         method: "POST",
-        body: JSON.stringify(trackData),
+        body: serializeBody(trackData),
       });
       if (res.success) notifyDataUpdated("audio");
       return res;
     },
 
-    update: async (id: string, trackData: Partial<AudioPayload>): Promise<ApiResponse<AudioRecord>> => {
+    update: async (id: string, trackData: Partial<AudioPayload> | FormData): Promise<ApiResponse<AudioRecord>> => {
       const res = await fetchClient<AudioRecord>(`/audio/${id}`, {
         method: "PUT",
-        body: JSON.stringify(trackData),
+        body: serializeBody(trackData),
       });
       if (res.success) notifyDataUpdated("audio");
       return res;
@@ -528,6 +528,15 @@ export const api = {
     create: async (itemData: GalleryPayload | FormData): Promise<ApiResponse<GalleryRecord>> => {
       const res = await fetchClient<GalleryRecord>("/gallery", {
         method: "POST",
+        body: serializeBody(itemData),
+      });
+      if (res.success) notifyDataUpdated("gallery");
+      return res;
+    },
+
+    update: async (id: string | number, itemData: Partial<GalleryPayload> | FormData): Promise<ApiResponse<GalleryRecord>> => {
+      const res = await fetchClient<GalleryRecord>(`/gallery/${id}`, {
+        method: "PUT",
         body: serializeBody(itemData),
       });
       if (res.success) notifyDataUpdated("gallery");
@@ -566,6 +575,15 @@ export const api = {
       return res;
     },
 
+    update: async (id: string | number, videoData: Partial<VideoPayload> | FormData): Promise<ApiResponse<VideoRecord>> => {
+      const res = await fetchClient<VideoRecord>(`/videos/${id}`, {
+        method: "PUT",
+        body: serializeBody(videoData),
+      });
+      if (res.success) notifyDataUpdated("videos");
+      return res;
+    },
+
     delete: async (id: string | number) => {
       const res = await fetchClient(`/videos/${id}`, { method: "DELETE" });
       if (res.success) notifyDataUpdated("videos");
@@ -586,6 +604,15 @@ export const api = {
     create: async (achData: AchievementPayload): Promise<ApiResponse<AchievementRecord>> => {
       const res = await fetchClient<AchievementRecord>("/achievements", {
         method: "POST",
+        body: JSON.stringify(achData),
+      });
+      if (res.success) notifyDataUpdated("achievements");
+      return res;
+    },
+
+    update: async (id: string | number, achData: Partial<AchievementPayload>): Promise<ApiResponse<AchievementRecord>> => {
+      const res = await fetchClient<AchievementRecord>(`/achievements/${id}`, {
+        method: "PUT",
         body: JSON.stringify(achData),
       });
       if (res.success) notifyDataUpdated("achievements");

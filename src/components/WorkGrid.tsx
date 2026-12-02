@@ -225,7 +225,7 @@ export default function WorkGrid() {
                 style={{ borderColor: "#333333" }}
               >
                 <Link
-                  href="/contact"
+                  href="/contact#booking-form"
                   className="px-6 py-3 rounded-full bg-[#FF5A1F] hover:bg-[#e04a13] text-white font-bold text-xs uppercase tracking-wider text-center transition-all shadow-md shadow-[#FF5A1F]/30"
                 >
                   Book RJ Anshuman
