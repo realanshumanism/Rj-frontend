@@ -8,6 +8,7 @@ import { galleryItems as defaultGallery, GalleryItem } from "@/data/gallery";
 import { audioTracks as defaultAudio, AudioTrack } from "@/data/audioTracks";
 import { videoItems as defaultVideos, VideoItem } from "@/data/videos";
 import { achievementsData as defaultAchievements, Achievement } from "@/data/achievements";
+import { workItemsData as defaultWork, WorkItem } from "@/data/work";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
@@ -184,6 +185,24 @@ export interface AchievementPayload {
   badge?: string;
 }
 
+export interface WorkRecord extends Omit<WorkItem, "id" | "category" | "image"> {
+  id?: string | number;
+  _id?: string;
+  category: string;
+  image?: string | MediaAsset;
+  imageUrl?: string;
+}
+
+export interface WorkPayload {
+  title: string;
+  category: string;
+  description: string;
+  imageUrl?: string;
+  location?: string;
+  details: string;
+  hasVideo?: boolean;
+}
+
 export interface DashboardStats {
   databaseMode?: string;
   counts?: {
@@ -198,38 +217,22 @@ export interface DashboardStats {
   recentBookings?: BookingItem[];
 }
 
-// Token storage helpers
-export const getStoredToken = (): string | null => {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("rj_admin_token");
+// In-memory session token for active tab (restored on refresh via MongoDB-backed HttpOnly cookie)
+let inMemoryAccessToken: string | null = null;
+let onUnauthorizedHandler: (() => void) | null = null;
+
+export const hasActiveSession = (): boolean => Boolean(inMemoryAccessToken);
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  onUnauthorizedHandler = handler;
 };
 
-export const setStoredToken = (token: string): void => {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("rj_admin_token", token);
-};
-
-export const removeStoredToken = (): void => {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("rj_admin_token");
-  localStorage.removeItem("rj_admin_user");
-};
-
-export const getStoredAdmin = (): AdminUser | null => {
-  if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem("rj_admin_user");
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as AdminUser;
-  } catch {
-    return null;
+function getClientApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    return "/api/backend";
   }
-};
-
-export const setStoredAdmin = (admin: AdminUser): void => {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("rj_admin_user", JSON.stringify(admin));
-};
+  return API_BASE_URL;
+}
 
 function notifyDataUpdated(key: string): void {
   if (typeof window === "undefined") return;
@@ -244,6 +247,10 @@ function buildQueryString(params?: Record<string, string | undefined>): string {
   return new URLSearchParams(entries).toString();
 }
 
+function serializeBody(payload: unknown): BodyInit {
+  return payload instanceof FormData ? payload : JSON.stringify(payload);
+}
+
 /**
  * Core Fetch Wrapper for Node.js Express API
  */
@@ -251,7 +258,6 @@ async function fetchClient<T = unknown>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-  const token = getStoredToken();
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(options.headers as Record<string, string>),
@@ -261,19 +267,30 @@ async function fetchClient<T = unknown>(
     headers["Content-Type"] = "application/json";
   }
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (inMemoryAccessToken) {
+    headers["Authorization"] = `Bearer ${inMemoryAccessToken}`;
   }
 
   try {
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const res = await fetch(`${getClientApiBaseUrl()}${endpoint}`, {
       ...options,
+      credentials: "include",
       headers,
     });
 
     const data = (await res.json().catch(() => ({}))) as Partial<ApiResponse<T>>;
 
     if (!res.ok) {
+      if (
+        (res.status === 401 || res.status === 403) &&
+        !endpoint.startsWith("/auth/login") &&
+        !endpoint.startsWith("/auth/forgot-password") &&
+        !endpoint.startsWith("/auth/reset-password") &&
+        !endpoint.startsWith("/auth/me")
+      ) {
+        inMemoryAccessToken = null;
+        onUnauthorizedHandler?.();
+      }
       return {
         success: false,
         message: data.message || `Request failed with status ${res.status}`,
@@ -299,7 +316,8 @@ export const api = {
   system: {
     health: async (): Promise<HealthResponse | null> => {
       try {
-        const res = await fetch(`${API_BASE_URL}/health`, {
+        const res = await fetch(`${getClientApiBaseUrl()}/health`, {
+          credentials: "include",
           headers: { Accept: "application/json" },
         });
         if (!res.ok) return null;
@@ -318,9 +336,8 @@ export const api = {
         body: JSON.stringify(credentials),
       });
 
-      if (res.success && res.data) {
-        setStoredToken(res.data.accessToken);
-        setStoredAdmin(res.data.admin);
+      if (res.success && res.data?.accessToken) {
+        inMemoryAccessToken = res.data.accessToken;
       }
       return res;
     },
@@ -340,12 +357,18 @@ export const api = {
     },
 
     getMe: async () => {
-      return fetchClient<{ admin: AdminUser }>("/auth/me");
+      const res = await fetchClient<{ admin: AdminUser; accessToken?: string }>("/auth/me");
+      if (res.success && res.data?.accessToken) {
+        inMemoryAccessToken = res.data.accessToken;
+      } else if (!res.success) {
+        inMemoryAccessToken = null;
+      }
+      return res;
     },
 
     logout: async () => {
       const res = await fetchClient("/auth/logout", { method: "POST" });
-      removeStoredToken();
+      inMemoryAccessToken = null;
       return res;
     },
   },
@@ -420,19 +443,19 @@ export const api = {
       return fetchClient<BlogRecord[]>("/blogs/admin/all");
     },
 
-    create: async (postData: BlogPayload): Promise<ApiResponse<BlogRecord>> => {
+    create: async (postData: BlogPayload | FormData): Promise<ApiResponse<BlogRecord>> => {
       const res = await fetchClient<BlogRecord>("/blogs", {
         method: "POST",
-        body: JSON.stringify(postData),
+        body: serializeBody(postData),
       });
       if (res.success) notifyDataUpdated("blogs");
       return res;
     },
 
-    update: async (id: string, postData: Partial<BlogPayload>): Promise<ApiResponse<BlogRecord>> => {
+    update: async (id: string, postData: Partial<BlogPayload> | FormData): Promise<ApiResponse<BlogRecord>> => {
       const res = await fetchClient<BlogRecord>(`/blogs/${id}`, {
         method: "PUT",
-        body: JSON.stringify(postData),
+        body: serializeBody(postData),
       });
       if (res.success) notifyDataUpdated("blogs");
       return res;
@@ -502,10 +525,10 @@ export const api = {
       return { success: true, data: list };
     },
 
-    create: async (itemData: GalleryPayload): Promise<ApiResponse<GalleryRecord>> => {
+    create: async (itemData: GalleryPayload | FormData): Promise<ApiResponse<GalleryRecord>> => {
       const res = await fetchClient<GalleryRecord>("/gallery", {
         method: "POST",
-        body: JSON.stringify(itemData),
+        body: serializeBody(itemData),
       });
       if (res.success) notifyDataUpdated("gallery");
       return res;
@@ -534,10 +557,10 @@ export const api = {
       return { success: true, data: list };
     },
 
-    create: async (videoData: VideoPayload): Promise<ApiResponse<VideoRecord>> => {
+    create: async (videoData: VideoPayload | FormData): Promise<ApiResponse<VideoRecord>> => {
       const res = await fetchClient<VideoRecord>("/videos", {
         method: "POST",
-        body: JSON.stringify(videoData),
+        body: serializeBody(videoData),
       });
       if (res.success) notifyDataUpdated("videos");
       return res;
@@ -572,6 +595,41 @@ export const api = {
     delete: async (id: string | number) => {
       const res = await fetchClient(`/achievements/${id}`, { method: "DELETE" });
       if (res.success) notifyDataUpdated("achievements");
+      return res;
+    },
+  },
+
+  // Work / Portfolio
+  work: {
+    getAll: async (): Promise<ApiResponse<WorkRecord[]>> => {
+      const res = await fetchClient<WorkRecord[]>("/work");
+      if (res.success && Array.isArray(res.data)) {
+        return res;
+      }
+      return { success: true, data: [...defaultWork] };
+    },
+
+    create: async (workData: WorkPayload | FormData): Promise<ApiResponse<WorkRecord>> => {
+      const res = await fetchClient<WorkRecord>("/work", {
+        method: "POST",
+        body: serializeBody(workData),
+      });
+      if (res.success) notifyDataUpdated("work");
+      return res;
+    },
+
+    update: async (id: string | number, workData: Partial<WorkPayload> | FormData): Promise<ApiResponse<WorkRecord>> => {
+      const res = await fetchClient<WorkRecord>(`/work/${id}`, {
+        method: "PUT",
+        body: serializeBody(workData),
+      });
+      if (res.success) notifyDataUpdated("work");
+      return res;
+    },
+
+    delete: async (id: string | number) => {
+      const res = await fetchClient(`/work/${id}`, { method: "DELETE" });
+      if (res.success) notifyDataUpdated("work");
       return res;
     },
   },

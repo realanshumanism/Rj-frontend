@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { blogPosts as defaultBlogs } from "@/data/blogs";
 import { api, BlogRecord } from "@/lib/api";
+import { isDynamicImageSrc } from "@/lib/imageUpload";
 
 function resolveBlogCover(post: BlogRecord): string {
   if (typeof post.coverImage === "string" && post.coverImage.trim()) {
@@ -181,6 +182,7 @@ export default function BlogListingPage() {
                         src={coverSrc}
                         alt={post.title || "Blog Post"}
                         fill
+                        unoptimized={isDynamicImageSrc(coverSrc)}
                         className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       />

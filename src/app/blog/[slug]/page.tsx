@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { blogPosts as defaultBlogs } from "@/data/blogs";
 import { API_BASE_URL, BlogRecord } from "@/lib/api";
+import { isDynamicImageSrc } from "@/lib/imageUpload";
 
 export const dynamic = "force-dynamic";
 
@@ -158,14 +159,20 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <article className="max-w-4xl mx-auto px-6 md:px-8 py-16">
           {/* Featured Hero Image */}
           <div className="relative aspect-[16/9] w-full rounded-3xl overflow-hidden shadow-2xl border border-[#333333] bg-[#222222] mb-12">
-            <Image
-              src={resolveCover(post)}
-              alt={post.title}
-              fill
-              priority
-              className="object-cover"
-              sizes="(max-width: 1024px) 100vw, 850px"
-            />
+            {(() => {
+              const heroCover = resolveCover(post);
+              return (
+                <Image
+                  src={heroCover}
+                  alt={post.title}
+                  fill
+                  priority
+                  unoptimized={isDynamicImageSrc(heroCover)}
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 850px"
+                />
+              );
+            })()}
           </div>
 
           {/* Article Excerpt Callout */}

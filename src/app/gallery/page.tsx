@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
+import { isDynamicImageSrc } from "@/lib/imageUpload";
 import Footer from "@/components/Footer";
 import { galleryItems as defaultGallery } from "@/data/gallery";
 import { api, GalleryRecord } from "@/lib/api";
@@ -189,6 +190,7 @@ export default function GalleryPage() {
                         src={imageSrc}
                         alt={item.title || "Gallery Photograph"}
                         fill
+                        unoptimized={isDynamicImageSrc(imageSrc)}
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                         priority={index < 3}
@@ -286,13 +288,19 @@ export default function GalleryPage() {
                 </button>
 
                 <div className="relative w-full h-full max-w-5xl max-h-[65vh] sm:max-h-[72vh] aspect-[16/10]">
-                  <Image
-                    src={resolveGalleryImage(currentPhoto)}
-                    alt={currentPhoto.title || "Gallery Photo"}
-                    fill
-                    className="object-contain"
-                    priority
-                  />
+                  {(() => {
+                    const lightboxSrc = resolveGalleryImage(currentPhoto);
+                    return (
+                      <Image
+                        src={lightboxSrc}
+                        alt={currentPhoto.title || "Gallery Photo"}
+                        fill
+                        unoptimized={isDynamicImageSrc(lightboxSrc)}
+                        className="object-contain"
+                        priority
+                      />
+                    );
+                  })()}
                 </div>
 
                 <button

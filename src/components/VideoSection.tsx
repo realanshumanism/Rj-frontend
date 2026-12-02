@@ -7,6 +7,7 @@ import { videoItems as defaultVideos } from "@/data/videos";
 import { api, VideoRecord } from "@/lib/api";
 import VideoModal from "@/components/VideoModal";
 import SectionHeading from "@/components/SectionHeading";
+import { isDynamicImageSrc } from "@/lib/imageUpload";
 
 function resolveVideoThumbnail(video: VideoRecord): string {
   if (typeof video.thumbnail === "string" && video.thumbnail.trim()) {
@@ -121,6 +122,7 @@ export default function VideoSection() {
                     src={thumbnailSrc}
                     alt={video.title || "Video Showcase"}
                     fill
+                    unoptimized={isDynamicImageSrc(thumbnailSrc)}
                     className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />

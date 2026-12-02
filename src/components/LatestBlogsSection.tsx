@@ -7,6 +7,7 @@ import { ArrowRight, Calendar, Clock, ArrowUpRight } from "lucide-react";
 import { blogPosts as defaultBlogs } from "@/data/blogs";
 import { api, BlogRecord } from "@/lib/api";
 import SectionHeading from "@/components/SectionHeading";
+import { isDynamicImageSrc } from "@/lib/imageUpload";
 
 function resolveBlogCover(blog: BlogRecord): string {
   if (typeof blog.coverImage === "string" && blog.coverImage.trim()) {
@@ -106,6 +107,7 @@ export default function LatestBlogsSection() {
                     src={coverSrc}
                     alt={blog.title || "Blog Post"}
                     fill
+                    unoptimized={isDynamicImageSrc(coverSrc)}
                     className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />
