@@ -8,7 +8,7 @@ import BookingForm from "@/components/BookingForm";
 
 export default function Contact() {
   const contactDetails = {
-    email: "rj.anshuman01@gmail.com",
+    email: "real.anshumanism@gmail.com",
     instagram: "@rj.anshuman",
     instagramUrl: "https://www.instagram.com/rj.anshuman/",
     location: "Udaipur, Rajasthan, India",

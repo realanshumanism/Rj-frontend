@@ -123,13 +123,13 @@ export default function Footer() {
           <ul className="space-y-3 text-sm">
             <li>
               <a
-                href="mailto:rj.anshuman01@gmail.com"
+                href="mailto:real.anshumanism@gmail.com"
                 className="flex items-center gap-2.5 text-[#D1D1D1] hover:text-[#FF5A1F] transition-colors group break-all"
               >
                 <div className="w-7 h-7 rounded-full bg-[#222222] border border-white/10 flex items-center justify-center text-[#FF5A1F] shadow-xs shrink-0">
                   <Mail className="w-3.5 h-3.5" />
                 </div>
-                <span className="font-semibold text-xs">rj.anshuman01@gmail.com</span>
+                <span className="font-semibold text-xs">real.anshumanism@gmail.com</span>
               </a>
             </li>
             <li className="flex items-center gap-2.5 text-[#D1D1D1]">

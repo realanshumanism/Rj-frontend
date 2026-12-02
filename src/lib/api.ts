@@ -325,6 +325,20 @@ export const api = {
       return res;
     },
 
+    forgotPassword: async (email: string) => {
+      return fetchClient<null>("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
+    },
+
+    resetPassword: async (payload: { email: string; otp: string; newPassword: string }) => {
+      return fetchClient<null>("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
     getMe: async () => {
       return fetchClient<{ admin: AdminUser }>("/auth/me");
     },
